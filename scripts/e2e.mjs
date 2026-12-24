@@ -160,6 +160,7 @@ async function perfect(size) {
   assert.ok(await btn('Lasègue-Test').isDisabled(), '5th test must be blocked');
   await click('Zur Entscheidung');
   await shot('10a-entscheidung');
+  assert.equal(await btn('Ruptur des vorderen Kreuzbands').getAttribute('aria-pressed'), 'true');
   await click('Ärztlich abklären lassen');
   await p.waitForTimeout(200);
   await shot('10b-lena');
@@ -171,6 +172,13 @@ async function perfect(size) {
   const tap = (x, y) => p.mouse.click(b.x + (x / 320) * b.width, b.y + (y / 200) * b.height);
   await tap(84, 82);
   assert.match(await p.locator('.status').textContent(), /Patella: unverletzt/);
+  await tap(206, 131);
+  assert.match(await p.locator('.status').textContent(), /Hinterhorn: unverletzt/);
+  await shot('10e-etikett');
+  for (const r of await p.locator('.tag').all()) {
+    const q = await r.boundingBox();
+    assert.ok(q.x + q.width <= b.x + b.width + 1 && q.x >= b.x - 1, 'label is cut off');
+  }
   await tap(162, 108);
   await p.getByRole('heading', { name: 'Deine Hypothese stimmt' }).waitFor();
   await shot('10d-gefunden');
@@ -246,8 +254,8 @@ async function storage() {
   await a.ctx.close();
   const b = await start('desk', () => Object.defineProperty(window, 'localStorage', { get() { throw new Error('blocked'); } }));
   assert.match(await b.p.locator('.taler').textContent(), /^0 Taler/);
-  await b.click(/^Bewegung reduzieren/);
-  assert.match(await b.btn(/^Bewegung reduzieren/).textContent(), /an$/);
+  await b.click(/^Animation/);
+  assert.match(await b.btn(/^Animation/).textContent(), /aus$/);
   assert.deepEqual(b.errors, []);
   await b.ctx.close();
 }

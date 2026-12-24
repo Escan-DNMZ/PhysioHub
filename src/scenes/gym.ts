@@ -78,7 +78,7 @@ export function runGym(host: HTMLElement, game: Game, onCase: () => void): Scene
     el('div', { class: 'row' },
       el('span', { class: 'taler' }, `${game.save.taler} Taler`),
       toggle('Ton', () => game.save.settings.sound, (v) => { setting({ sound: v }); setSound(v); }),
-      toggle('Bewegung reduzieren:', () => game.save.settings.reducedMotion, (v) => setting({ reducedMotion: v })),
+      toggle('Animation', () => !game.save.settings.reducedMotion, (v) => setting({ reducedMotion: !v })),
     ),
   );
   host.append(canvas, hud, prompt, box, el('p', { class: 'note' }, 'Lernspiel, ersetzt keine medizinische Beratung.'));

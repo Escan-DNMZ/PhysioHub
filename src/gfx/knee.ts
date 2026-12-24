@@ -89,7 +89,7 @@ export function hitStructure(x: number, y: number): StructureId | null {
 
 /** Anker für Beschriftungen in Bühnenkoordinaten. */
 export const ANCHORS: Partial<Record<StructureId, Pt>> = {
-  vkb: [164, 106], hkb: [188, 126], patella: [84, 78], patellasehne: [97, 130], quadrizeps: [91, 26],
+  vkb: [164, 106], hkb: [191, 131], patella: [84, 78], patellasehne: [97, 130], quadrizeps: [91, 26],
   femur: [148, 40], tibia: [158, 172], 'meniskus-h': [204, 131], 'meniskus-v': [121, 130], hoffa: [106, 122],
 };
 

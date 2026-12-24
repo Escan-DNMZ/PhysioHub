@@ -18,7 +18,7 @@ export function runCase(host: HTMLElement, c: CaseDef, game: Game, onDone: () =>
   const s = createSession(c);
   const still = () => reduced(game);
   const stage = new Stage(still);
-  const panel = el('div', { class: 'panel-body' });
+  const panel = el('div', { class: 'panel-body', tabindex: -1 });
   const steps = el('ol', { class: 'steps', 'aria-label': 'Ablauf' });
   let stopTest: (() => void) | null = null;
   let finished = false;
@@ -39,8 +39,14 @@ export function runCase(host: HTMLElement, c: CaseDef, game: Game, onDone: () =>
     steps.replaceChildren(...STEPS.map((n) => el('li', { 'aria-current': n === now ? 'step' : undefined, class: STEPS.indexOf(n) < STEPS.indexOf(now) ? 'past' : '' }, n)));
     emergency.hidden = STEPS.indexOf(now) > 2;
   }
-  function show(...nodes: (Node | false | null)[]): void {
+  function fill(...nodes: (Node | false | null)[]): void {
+    const hadFocus = panel.contains(document.activeElement);
     panel.replaceChildren(...nodes.filter((n): n is Node => !!n));
+    if (hadFocus) panel.focus({ preventScroll: true });
+  }
+  /** Neuer Schritt: Inhalt tauschen und nach oben springen. */
+  function show(...nodes: (Node | false | null)[]): void {
+    fill(...nodes);
     panel.parentElement!.scrollTop = 0;
     if (matchMedia('(max-width: 899px)').matches) frame.scrollTop = 0;
   }
@@ -61,11 +67,11 @@ export function runCase(host: HTMLElement, c: CaseDef, game: Game, onDone: () =>
   function anamnese(mood: Mood = 'sorge'): void {
     step('Anamnese');
     jonas(mood, talk);
-    renderQuestions();
+    renderQuestions(show);
   }
-  function renderQuestions(): void {
+  function renderQuestions(put: typeof show = fill): void {
     const left = c.maxQuestions - s.asked.size;
-    show(
+    put(
       bubble(c.patient.name, talk),
       el('div', { class: 'patience' }, el('span', {}, left ? `Noch ${left} ${left === 1 ? 'Frage' : 'Fragen'}, dann wird Jonas ungeduldig` : 'Jonas will jetzt untersucht werden'),
         el('span', { class: 'pips', 'aria-hidden': 'true' }, ...Array.from({ length: c.maxQuestions }, (_, i) => el('i', { class: i < left ? 'on' : '' })))),
@@ -186,7 +192,11 @@ export function runCase(host: HTMLElement, c: CaseDef, game: Game, onDone: () =>
     const at = ANCHORS[id];
     if (!at) return;
     stage.overlay.querySelector(`[data-id='${id}']`)?.remove();
-    stage.place(el('span', { class: `tag ${at[0] > 150 ? 'right' : 'left'} ${cls}`, 'data-id': id }, text), at[0], at[1]);
+    const tag = el('span', { class: `tag ${at[0] > 150 ? 'right' : 'left'} ${cls}`, 'data-id': id }, text);
+    stage.place(tag, at[0], at[1]);
+    // Lange Namen auf schmalen Bildschirmen nicht abschneiden.
+    const over = tag.getBoundingClientRect().right - stage.root.getBoundingClientRect().right + 4;
+    if (over > 0) tag.style.marginLeft = `${parseFloat(getComputedStyle(tag).marginLeft) - over}px`;
   }
   async function blick(): Promise<void> {
     step('Entscheidung');
@@ -204,10 +214,10 @@ export function runCase(host: HTMLElement, c: CaseDef, game: Game, onDone: () =>
       stopTest = null;
       stage.canvas.style.cursor = '';
       play('gut');
-      label('vkb', 'Vorderes Kreuzband gerissen', 'hit');
+      stage.overlay.replaceChildren();
+      label('vkb', 'Vorderes Kreuzband, gerissen', 'hit');
       label('hkb');
       label('patella');
-      label('meniskus-h');
       const guess = c.hypotheses.find((h) => h.id === s.hypothesis)?.label ?? 'keine';
       const right = s.hypothesis === c.correctHypothesis;
       show(

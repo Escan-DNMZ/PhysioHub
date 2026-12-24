@@ -5,9 +5,9 @@ type Props = Record<string, unknown>;
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = {}, ...kids: Child[]): HTMLElementTagNameMap[K] {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
-    if (v === undefined || v === false) continue;
+    if (v === undefined || (v === false && !k.startsWith('aria-'))) continue;
     if (k.startsWith('on')) n.addEventListener(k.slice(2), v as EventListener);
-    else n.setAttribute(k, v === true ? '' : String(v));
+    else n.setAttribute(k, v === true && !k.startsWith('aria-') ? '' : String(v));
   }
   n.append(...kids.filter((c): c is Node | string => !!c));
   return n;
