@@ -1,6 +1,6 @@
 # PhysioHub: spor salonunda fizyoterapist oyunu (tasarım)
 
-Durum: onay bekliyor. **[K]** = kullanıcının kararı, **[Ö]** = benim önerim, değiştirilebilir.
+Durum: kullanıcı onayladı (2026-12-24). **[K]** = kullanıcının kararı, **[Ö]** = benim önerim, değiştirilebilir.
 
 ## 1. Amaç ve neden
 
@@ -104,7 +104,7 @@ Aynı başvurunun iki farklı çözümü vardır. Böylece cevap ezberlenmez, d�
 
 ## 8. Teknik [Ö]
 
-- TypeScript + Vite, salon ve sahneler için Phaser 3, metin panelleri için HTML katmanı (okunaklı ve dokunması kolay).
+- TypeScript + Vite, salon ve sahneler için doğrudan Canvas 2D, metin panelleri için HTML katmanı (okunaklı ve dokunması kolay). Onaylanan taslakta Phaser 3 yazıyordu; bütün çizimler piksel piksel kodla üretildiği için oyun motoruna gerek kalmadı, site de daha hafif oluyor.
 - Vakalar koddan ayrı veri dosyalarıdır; bir şemayla otomatik denetlenir. Yeni vaka eklemek oyun kodunu değiştirmez, yalnızca yeni bir zoom sahnesi gerekirse çizim eklenir.
 - Kayıt `localStorage` içinde, sürüm numaralı. Bozuk kayıtta oyun çökmez, sıfırlamayı önerir.
 - Sunucu, izleme ve kişisel veri yok.
