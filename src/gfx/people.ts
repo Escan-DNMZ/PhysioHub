@@ -16,7 +16,7 @@ const BLOND = ramp('#7a5420', '#a87c30', '#d0a548', '#efd07a');
 
 /** 0 = du, 1–5 = Leute im Studio, 6 = Patient. */
 export const LOOKS: Look[] = [
-  { skin: SKIN[0], hair: BROWN, shirt: SCRUB, pants: ramp('#101c26', '#1a2c3a', '#294454', '#3d6072') },
+  { skin: SKIN[2], hair: BROWN, shirt: SCRUB, pants: ramp('#101c26', '#1a2c3a', '#294454', '#3d6072') },
   { skin: SKIN[2], hair: DARK, shirt: GREY, pants: BLUE, beard: true },
   { skin: SKIN[0], hair: BLOND, shirt: PINK, pants: GREY, long: true },
   { skin: SKIN[1], hair: DARK, shirt: YELLOW, pants: GREY },

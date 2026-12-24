@@ -1,0 +1,268 @@
+// Spielt das gebaute Spiel im Browser durch. Aufruf: npm run build && npm run e2e
+import { createRequire } from 'node:module';
+import { mkdirSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import { preview } from 'vite';
+
+const load = () => {
+  try {
+    return createRequire(import.meta.url)('playwright');
+  } catch {
+    return createRequire('/')('playwright');
+  }
+};
+const { chromium } = load();
+const server = await preview({ preview: { port: 5197, strictPort: true }, logLevel: 'error' });
+const url = 'http://localhost:5197/';
+const browser = await chromium.launch();
+mkdirSync('shots', { recursive: true });
+
+const SIZES = {
+  desk: { viewport: { width: 1280, height: 800 } },
+  phone: { viewport: { width: 360, height: 740 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
+};
+
+async function start(size, init) {
+  const ctx = await browser.newContext(SIZES[size]);
+  if (init) await ctx.addInitScript(init);
+  const p = await ctx.newPage();
+  p.setDefaultTimeout(5000);
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  p.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await p.goto(url);
+  const shot = async (name) => {
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${size}/${name}: horizontal overflow`);
+    await p.screenshot({ path: `shots/${size}-${name}.png` });
+  };
+  const btn = (name, exact = true) => p.getByRole('button', { name, exact });
+  const click = (name, exact) => btn(name, exact).first().click();
+  return { ctx, p, errors, shot, btn, click };
+}
+const state = async (p) => {
+  const [x, y, patient, cx, cy, scale] = (await p.locator('canvas.world').getAttribute('data-state')).split(',');
+  return { x: +x, y: +y, patient, cx: +cx, cy: +cy, scale: +scale };
+};
+/** Tippt auf eine Stelle der Welt, notfalls in Etappen, wenn sie nicht im Bild ist. */
+async function tapWorld(p, wx, wy) {
+  const s = await state(p);
+  const dpr = await p.evaluate(() => devicePixelRatio);
+  const v = p.viewportSize();
+  const k = s.scale / dpr;
+  const x = Math.max(12, Math.min(v.width - 12, (wx - s.cx) * k));
+  const y = Math.max(170, Math.min(v.height - 90, (wy - s.cy) * k));
+  await p.mouse.click(x, y);
+}
+async function walkTo(p, wx, wy, promptText) {
+  for (let i = 0; i < 40; i++) {
+    const b = p.getByRole('button', { name: promptText, exact: true });
+    if (await b.isVisible()) return;
+    if ((await p.locator('.talk').isVisible()) || (await p.locator('.case').isVisible())) return;
+    await tapWorld(p, wx, wy);
+    await p.waitForTimeout(350);
+  }
+  throw new Error(`never reached "${promptText}" ${JSON.stringify(await state(p))}`);
+}
+async function enter(t, again = false) {
+  const { p, btn, click, shot } = t;
+  await walkTo(p, 15 * 16 + 8, 11 * 16 + 8, 'Mit Jonas reden');
+  if (await btn('Mit Jonas reden').isVisible()) await click('Mit Jonas reden');
+  await shot('02-gespraech');
+  await click(again ? 'Fall wiederholen' : 'Komm mit in meinen Raum');
+  // Vor die Liege laufen und den Knopf benutzen; ein Tipp auf die Liege startet den Fall sofort.
+  await walkTo(p, 25 * 16 + 8, 7 * 16 + 8, 'Fall starten');
+  await shot('03-raum');
+  if (await btn('Fall starten').isVisible()) await click('Fall starten');
+  await p.locator('.case').waitFor();
+}
+async function drag(p, dx, dy) {
+  const b = await p.locator('.stage canvas').boundingBox();
+  const [x, y] = [b.x + b.width / 2, b.y + b.height * 0.6];
+  await p.mouse.move(x, y);
+  await p.mouse.down();
+  await p.mouse.move(x + dx * 0.5, y + dy * 0.5, { steps: 4 });
+  await p.mouse.move(x + dx, y + dy, { steps: 4 });
+}
+const RIGHT = [/Volle Streckung/, /Beinpresse/, /Erst testen/];
+const LOADS = [28, 52, 80];
+const setLoad = (p, v) => p.locator('#load').evaluate((n, x) => { n.value = x; n.dispatchEvent(new Event('input')); }, v);
+
+async function rehab(t, wrongFirst) {
+  const { p, click, shot } = t;
+  for (let i = 0; i < 3; i++) {
+    await p.locator('#load').waitFor();
+    if (wrongFirst && i === 1) {
+      await click(/Box Jumps anfangen/);
+      await setLoad(p, 95);
+      await click('So behandeln');
+      await p.waitForTimeout(150);
+      await shot('12-zu-viel');
+      await click('Plan anpassen');
+    }
+    await click(RIGHT[i]);
+    await setLoad(p, LOADS[i]);
+    if (i === 1) await shot('11-therapie');
+    await click('So behandeln');
+    await click('Zeit vorspulen');
+    await p.waitForTimeout(1300);
+    await shot(`13-zeit-${i}`);
+    await click(i === 2 ? 'Zur Auswertung' : 'Nächster Termin');
+  }
+  await p.waitForTimeout(200);
+  await shot('14-auswertung');
+  return Number(await p.locator('.total').textContent());
+}
+
+async function perfect(size) {
+  const t = await start(size);
+  const { p, click, shot, btn } = t;
+  await p.waitForTimeout(400);
+  await shot('01-studio');
+  await enter(t);
+  await shot('04-anamnese');
+  for (const q of [/Wie genau/, /gehört oder/, /dick geworden/, /stabil an/, /vier Schritte/, /taub, kalt/]) await click(q);
+  await shot('05-antwort');
+  await click('Hypothese aufstellen');
+  await click('Ruptur des vorderen Kreuzbands');
+  await shot('06-hypothese');
+  await click('Untersuchen');
+  // Lachman von Hand
+  await click('Lachman-Test');
+  await shot('07-griffe');
+  await p.locator('.grips').getByRole('button', { name: 'Distaler Oberschenkel' }).click();
+  await p.locator('.mark[aria-label="Tibiakopf"]').click();
+  await click('Griff sitzt');
+  await drag(p, 0, -90);
+  await shot('08-lachman');
+  await p.mouse.up();
+  assert.match(await p.locator('.finding').textContent(), /gleitet deutlich/);
+  await click('Weiter');
+  // Abtasten: erst falsch, dann richtig
+  await click('Abtasten nach Ottawa Knee Rules');
+  await p.locator('.grips').getByRole('button', { name: 'Wade' }).click();
+  await p.locator('.grips').getByRole('button', { name: 'Patella' }).click();
+  await click('Abtasten');
+  await p.getByRole('heading', { name: 'Unklar' }).waitFor();
+  await click('Noch einmal versuchen');
+  await click('Einfach ausführen');
+  await click('Weiter');
+  // McMurray: loslassen, wenn Jonas reagiert
+  await click('McMurray-Test');
+  const h = (await p.locator('.stage canvas').boundingBox()).height;
+  await drag(p, 0, (-96 / 130) * 105 * (h / 200));
+  await shot('09-mcmurray');
+  await p.mouse.up();
+  assert.match(await p.locator('.finding').textContent(), /95 Grad/);
+  await click('Weiter');
+  await click('Tanzende Patella');
+  await click('Einfach ausführen');
+  await click('Weiter');
+  assert.ok(await btn('Lasègue-Test').isDisabled(), '5th test must be blocked');
+  await click('Zur Entscheidung');
+  await shot('10a-entscheidung');
+  await click('Ärztlich abklären lassen');
+  await p.waitForTimeout(200);
+  await shot('10b-lena');
+  await click('Was steckt dahinter?');
+  await p.waitForTimeout(500);
+  await shot('10c-zoom');
+  await p.getByRole('heading', { name: 'Finde die Verletzung' }).waitFor();
+  const b = await p.locator('.stage canvas').boundingBox();
+  const tap = (x, y) => p.mouse.click(b.x + (x / 320) * b.width, b.y + (y / 200) * b.height);
+  await tap(84, 82);
+  assert.match(await p.locator('.status').textContent(), /Patella: unverletzt/);
+  await tap(162, 108);
+  await p.getByRole('heading', { name: 'Deine Hypothese stimmt' }).waitFor();
+  await shot('10d-gefunden');
+  await click('Bericht der Orthopädie lesen');
+  await click('Rehabilitation starten');
+  assert.equal(await rehab(t, false), 100);
+  await p.locator('.panel .term').first().click();
+  await shot('15-glossar');
+  await click('Verstanden');
+  await click('Zurück ins Studio');
+  assert.match(await p.locator('.taler').textContent(), /^20 Taler/);
+  await p.waitForTimeout(300);
+  await shot('16-danach');
+  await p.reload();
+  assert.match(await p.locator('.taler').textContent(), /^20 Taler/);
+  assert.deepEqual(t.errors, []);
+  await t.ctx.close();
+}
+
+async function sloppy() {
+  const t = await start('desk');
+  const { p, click } = t;
+  await enter(t);
+  // Abbrechen: nichts wird gutgeschrieben, danach beginnt der Fall neu.
+  await click(/Wie genau/);
+  await click('Raum verlassen');
+  await click('Abbrechen');
+  assert.match(await p.locator('.taler').textContent(), /^0 Taler/);
+  await enter(t);
+  assert.equal(await p.locator('.pips .on').count(), 7);
+  for (const q of [/Wie genau/, /gehört oder/, /dick geworden/, /stabil an/, /vier Schritte/]) await click(q);
+  // Falscher Notfall
+  await click('Notfall');
+  await click('Ja, Notfall');
+  await p.locator('.bubble', { hasText: 'Rettungsdienst brauchen wir hier nicht' }).waitFor();
+  await click('Weiter');
+  await click('Hypothese aufstellen');
+  await click('Isolierte Innenmeniskusläsion');
+  await click('Untersuchen');
+  // Abgebrochener Zeiger darf den Test nicht hängen lassen
+  await click('Lasègue-Test');
+  await drag(p, 0, -60);
+  await p.locator('.stage canvas').dispatchEvent('pointercancel');
+  await p.mouse.up();
+  await p.waitForTimeout(100);
+  assert.match(await p.locator('.status').textContent(), /^0 Grad/);
+  await click('Einfach ausführen');
+  await click('Weiter');
+  await click('Zur Entscheidung');
+  await click('Selbst behandeln');
+  await click('Zur Orthopädie schicken');
+  await p.getByRole('heading', { name: 'Finde die Verletzung' }).waitFor();
+  await click('Zeig es mir');
+  await p.getByRole('heading', { name: 'Es war etwas anderes' }).waitFor();
+  await click('Bericht der Orthopädie lesen');
+  await click('Rehabilitation starten');
+  const total = await rehab(t, true);
+  assert.equal(total, 25 + 10 + 0 + 0 + 6);
+  assert.match(await p.locator('.panel').textContent(), /höchstens 79/);
+  await click('Zurück ins Studio');
+  assert.match(await p.locator('.taler').textContent(), /^5 Taler/);
+  assert.equal((await state(p)).patient, 'wartet');
+  assert.deepEqual(t.errors, []);
+  await t.ctx.close();
+}
+
+async function storage() {
+  const a = await start('desk', () => localStorage.setItem('physiohub', '{"version":1,"taler":"x"'));
+  await a.p.getByRole('heading', { name: 'Spielstand zurückgesetzt' }).waitFor();
+  await a.click('Los geht es');
+  assert.match(await a.p.locator('.taler').textContent(), /^0 Taler/);
+  assert.deepEqual(a.errors, []);
+  await a.ctx.close();
+  const b = await start('desk', () => Object.defineProperty(window, 'localStorage', { get() { throw new Error('blocked'); } }));
+  assert.match(await b.p.locator('.taler').textContent(), /^0 Taler/);
+  await b.click(/^Bewegung reduzieren/);
+  assert.match(await b.btn(/^Bewegung reduzieren/).textContent(), /an$/);
+  assert.deepEqual(b.errors, []);
+  await b.ctx.close();
+}
+
+const runs = { 'perfect desk': () => perfect('desk'), 'perfect phone': () => perfect('phone'), sloppy, storage };
+const results = await Promise.allSettled(Object.values(runs).map((f) => f()));
+let bad = 0;
+results.forEach((r, i) => {
+  const name = Object.keys(runs)[i];
+  if (r.status === 'fulfilled') console.log(`ok   ${name}`);
+  else {
+    bad++;
+    console.log(`FAIL ${name}\n${r.reason.stack ?? r.reason}`);
+  }
+});
+await browser.close();
+await server.close();
+process.exit(bad ? 1 : 0);

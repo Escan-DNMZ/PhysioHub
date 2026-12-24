@@ -17,14 +17,14 @@ export const button = (label: string, onclick: () => void, cls = '', props: Prop
   el('button', { type: 'button', class: `btn ${cls}`.trim(), onclick, ...props }, label);
 
 /** Nachfrage, die das Spiel anhält. */
-export function ask(title: string, text: string, yes: string, no: string): Promise<boolean> {
+export function ask(title: string, text: string, yes: string, no?: string): Promise<boolean> {
   return new Promise((resolve) => {
     const d = el('dialog', { class: 'card dialog', 'aria-label': title });
     const done = (v: boolean) => {
       d.remove();
       resolve(v);
     };
-    d.append(el('h2', {}, title), el('p', {}, text), el('div', { class: 'row' }, button(no, () => done(false)), button(yes, () => done(true), 'primary')));
+    d.append(el('h2', {}, title), el('p', {}, text), el('div', { class: 'row' }, no && button(no, () => done(false)), button(yes, () => done(true), 'primary')));
     d.addEventListener('cancel', () => done(false));
     document.body.append(d);
     d.showModal();

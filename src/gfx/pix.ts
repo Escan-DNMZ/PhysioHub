@@ -54,7 +54,7 @@ export class Pix {
     if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.data[y * this.w + x] = c;
   }
   /** Helligkeit 0..1 auf den Verlauf abbilden, mit geordnetem Dithering. */
-  tone(x: number, y: number, v: number, r: Ramp, dither = 0.8): Color {
+  tone(x: number, y: number, v: number, r: Ramp, dither = 0.55): Color {
     const i = v * (r.length - 1) + BAYER[(y & 3) * 4 + (x & 3)] * dither;
     return r[Math.max(0, Math.min(r.length - 1, Math.round(i)))];
   }

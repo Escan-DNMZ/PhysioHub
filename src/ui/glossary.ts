@@ -1,0 +1,68 @@
+import { el } from './dom';
+
+/** Fachwörter mit kurzer türkischer Erklärung. */
+export const GLOSSARY: Record<string, string> = {
+  Anamnese: 'Hastaya sorular sorarak hikâyesini ve şikâyetini öğrenme.',
+  'Red Flags': 'Ciddi bir hastalık ya da yaralanmaya işaret eden uyarı bulguları.',
+  'Giving-way': 'Dizin aniden boşalması, tutmaması hissi. Instabilite belirtisi.',
+  Hämarthros: 'Eklem içine kanama. Şişlik genelde ilk saatlerde hızla oluşur.',
+  Erguss: 'Eklem içinde sıvı birikmesi.',
+  ventral: 'Öne doğru, vücudun ön tarafına.',
+  dorsal: 'Arkaya doğru, vücudun arka tarafına.',
+  lateral: 'Dış yan tarafta, orta hattan uzakta.',
+  Translation: 'Bir kemiğin diğerine göre kayması.',
+  Anschlag: 'Hareketin sonunda hissedilen durma noktası. Sert ya da yumuşak olabilir.',
+  Tibiakopf: 'Kaval kemiğinin diz eklemini oluşturan üst ucu.',
+  Tibia: 'Kaval kemiği.',
+  Femur: 'Uyluk kemiği.',
+  Patella: 'Diz kapağı.',
+  Fibulaköpfchen: 'Fibulanın (baldır kemiği) dizin dışında ele gelen üst ucu.',
+  Recessus: 'Eklem kesesinin diz kapağının üstüne uzanan cebi.',
+  Hamstrings: 'Uyluğun arkasındaki kaslar. Kaval kemiğini arkaya çeker.',
+  Quadrizeps: 'Uyluğun önündeki dört başlı kas. Dizi düzleştirir.',
+  isometrisch: 'Eklem hareket etmeden kası kasma.',
+  Streckdefizit: 'Dizin tam düzleşememesi.',
+  Transplantat: 'Kopan bağın yerine konan tendon parçası.',
+  'VKB-Plastik': 'Ön çapraz bağın bir tendonla yeniden yapıldığı ameliyat.',
+  VKB: 'Vorderes Kreuzband: ön çapraz bağ.',
+  Semitendinosussehne: 'Uyluk arkasındaki semitendinosus kasının tendonu. Sık kullanılan greft.',
+  neuromuskuläres: 'Sinir ve kasın birlikte çalışmasını geliştiren: denge, kontrol, tepki.',
+  LSI: 'Limb Symmetry Index: ameliyatlı tarafın sağlam tarafa göre yüzdesi.',
+  Verordnung: 'Doktorun yazdığı fizyoterapi reçetesi.',
+  Ruptur: 'Kopma, yırtılma.',
+  Fraktur: 'Kırık.',
+  konservativ: 'Ameliyatsız tedavi.',
+  konservativer: 'Ameliyatsız (tedavi yolu).',
+  Beinachse: 'Kalça, diz ve ayağın aynı hizada durması.',
+  Innenmeniskusläsion: 'Dizin iç tarafındaki menisküsün hasarı.',
+};
+
+const words = Object.keys(GLOSSARY).sort((a, b) => b.length - a.length);
+const pattern = new RegExp(`(?<![\\p{L}-])(${words.join('|')})(?![\\p{L}-])`, 'gu');
+
+function explain(word: string): void {
+  document.querySelector('.gloss')?.remove();
+  const d = el('dialog', { class: 'card dialog gloss', 'aria-label': word });
+  const close = el('button', { type: 'button', class: 'btn primary', onclick: () => d.remove() }, 'Verstanden');
+  d.append(el('h2', {}, word), el('p', { lang: 'tr' }, GLOSSARY[word]), close);
+  d.addEventListener('cancel', () => d.remove());
+  d.addEventListener('click', (e) => e.target === d && d.remove());
+  document.body.append(d);
+  d.showModal();
+}
+
+/** Text, in dem jedes Fachwort beim ersten Vorkommen antippbar ist. */
+export function rich(text: string): DocumentFragment {
+  const f = document.createDocumentFragment();
+  const seen = new Set<string>();
+  let last = 0;
+  for (const m of text.matchAll(pattern)) {
+    if (seen.has(m[1])) continue;
+    seen.add(m[1]);
+    f.append(text.slice(last, m.index));
+    f.append(el('button', { type: 'button', class: 'term', 'aria-label': `${m[1]}, Erklärung auf Türkisch`, onclick: () => explain(m[1]) }, m[1]));
+    last = m.index + m[1].length;
+  }
+  f.append(text.slice(last));
+  return f;
+}
