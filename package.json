@@ -1,21 +1,21 @@
 {
   "name": "physiohub",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "version": "0.1.0",
+  "description": "Lernspiel für die Physiotherapie-Ausbildung",
   "directories": {
     "doc": "docs"
   },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "e2e": "node scripts/e2e.mjs"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Escan-DNMZ/PhysioHub.git"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
   "bugs": {
     "url": "https://github.com/Escan-DNMZ/PhysioHub/issues"
   },
@@ -28,5 +28,7 @@
   "dependencies": {
     "@fontsource/atkinson-hyperlegible": "^5.3.1",
     "@fontsource/jersey-15": "^5.3.1"
-  }
+  },
+  "private": true,
+  "type": "module"
 }
