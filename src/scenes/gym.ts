@@ -354,7 +354,7 @@ export function runGym(host: HTMLElement, game: Game, onCase: () => void): Scene
   addEventListener('blur', () => keys.clear(), on);
   addEventListener('keyup', (e) => keys.delete(e.code), on);
   addEventListener('keydown', (e) => {
-    if (document.querySelector('dialog[open]')) return;
+    if (document.querySelector('dialog[open]') || e.metaKey || e.ctrlKey || e.altKey) return;
     if (DIRS[e.code]) {
       keys.delete(e.code);
       keys.add(e.code);

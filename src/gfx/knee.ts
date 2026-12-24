@@ -16,7 +16,7 @@ export interface KneeView {
 
 export type StructureId =
   | 'vkb' | 'hkb' | 'patella' | 'patellasehne' | 'quadrizeps' | 'meniskus-v' | 'meniskus-h'
-  | 'hoffa' | 'femur' | 'tibia' | 'gelenk' | 'muskel' | 'haut';
+  | 'hoffa' | 'femur' | 'tibia' | 'gelenk' | 'muskel' | 'muskel-v' | 'haut';
 
 export const STRUCTURE_NAMES: Record<StructureId, string> = {
   vkb: 'Vorderes Kreuzband',
@@ -31,6 +31,7 @@ export const STRUCTURE_NAMES: Record<StructureId, string> = {
   tibia: 'Tibia',
   gelenk: 'Gelenkraum mit Erguss',
   muskel: 'Muskulatur der Beinrückseite',
+  'muskel-v': 'Muskulatur der Beinvorderseite',
   haut: 'Haut und Fettgewebe',
 };
 
@@ -84,7 +85,7 @@ export function hitStructure(x: number, y: number): StructureId | null {
   if (inside(TIBIA, x, y)) return 'tibia';
   if (inside(CAVITY, x, y)) return 'gelenk';
   if (x < front(y) + 17 || x > back(y) - 15) return 'haut';
-  return 'muskel';
+  return x < 140 ? 'muskel-v' : 'muskel';
 }
 
 /** Anker für Beschriftungen in Bühnenkoordinaten. */
@@ -222,7 +223,7 @@ function graft(p: Pix, v: KneeView): void {
   const stage = Math.max(0, order.indexOf(v.state));
   const k = stage - 1 + v.grow;
   // Bohrkanäle in Femur und Tibia
-  const topOut: Pt = [203, 52];
+  const topOut: Pt = [167, 36];
   const lowOut: Pt = [120, 166];
   const tunnel = (a: Pt, b: Pt) => {
     band(p, [a, b], 11, k > 1.4 ? BONE : ramp('#2a2018', '#4a3a28', '#6d583e'), k > 1.4 ? -0.1 : 0);

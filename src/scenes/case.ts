@@ -31,7 +31,7 @@ export function runCase(host: HTMLElement, c: CaseDef, game: Game, onDone: () =>
   const frame = el('main', { class: 'case' },
     el('header', { class: 'case-top' }, leave, steps, emergency),
     stage.root,
-    el('section', { class: 'panel', 'aria-label': 'Fall' }, panel),
+    el('section', { class: 'panel', 'aria-label': 'Fall' }, panel, !c.reviewed && el('p', { class: 'draft' }, 'Entwurf: Dieser Fall ist noch nicht fachlich geprüft.')),
   );
   host.append(frame);
 
@@ -47,8 +47,12 @@ export function runCase(host: HTMLElement, c: CaseDef, game: Game, onDone: () =>
   /** Neuer Schritt: Inhalt tauschen und nach oben springen. */
   function show(...nodes: (Node | false | null)[]): void {
     fill(...nodes);
+    toTop();
+  }
+  function toTop(): void {
+    // Hochkant scrollt der ganze Fall, sonst nur die Spalte rechts.
+    frame.scrollTop = 0;
     panel.parentElement!.scrollTop = 0;
-    if (matchMedia('(max-width: 899px)').matches) frame.scrollTop = 0;
   }
   const bubble = (who: string, text: string) => el('div', { class: 'bubble', 'aria-live': 'polite' }, el('strong', {}, who), el('p', {}, rich(text)));
 
@@ -143,7 +147,11 @@ export function runCase(host: HTMLElement, c: CaseDef, game: Game, onDone: () =>
       show(el('h2', {}, t.name), el('p', { class: 'finding' }, rich(t.finding)), el('p', {}, rich(t.meaning)),
         !clean && el('p', { class: 'aside' }, solution(t)),
         el('div', { class: 'row end' }, button('Weiter', tests, 'primary')));
+    }, () => {
+      stopTest = null;
+      tests();
     });
+    toTop();
   }
 
   // --- Entscheidung ---
@@ -269,7 +277,7 @@ export function runCase(host: HTMLElement, c: CaseDef, game: Game, onDone: () =>
     }
     stage.clock.hidden = true;
     let option: string | null = null;
-    let load = 50;
+    let load = 0;
     const go = button('So behandeln', () => apply(), 'primary', { disabled: true });
     const slider = el('input', { type: 'range', min: 0, max: 100, value: load, id: 'load' });
     slider.addEventListener('input', () => {
@@ -334,17 +342,29 @@ export function runCase(host: HTMLElement, c: CaseDef, game: Game, onDone: () =>
     const missed = c.questions.filter((q) => q.why && !s.asked.has(q.id)).sort((a, b) => (a.kind === 'redflag' ? 0 : 1) - (b.kind === 'redflag' ? 0 : 1));
     const missedTests = c.tests.filter((t) => t.value === 'required' && !s.tested.has(t.id));
     const useless = c.tests.filter((t) => t.value === 'irrelevant' && s.tested.has(t.id));
+    const li = (head: string, text: string) => el('li', {}, el('strong', {}, `${head} `), rich(text));
+    const good = rows.filter(([, v, max]) => v === max).map(([n]) => n);
+    const wrongTherapy = s.firstAttempts().flatMap((a, i) => {
+      const ph = c.phases[i];
+      if (!a || (a.optionOk && a.load === 'ok')) return [];
+      return [li(`${ph.title}:`, [!a.optionOk && ph.options.find((o) => o.correct)!.feedback, a.load !== 'ok' && ph[a.load]].filter(Boolean).join(' '))];
+    });
+    const wrong = [
+      s.hypothesis !== c.correctHypothesis && li('Deine Hypothese war eine andere:', `Gesucht war: ${c.hypotheses.find((h) => h.id === c.correctHypothesis)!.label}.`),
+      s.firstDecision !== null && s.firstDecision !== c.decision && li('Erste Entscheidung:', c.decisionFeedback[s.firstDecision]),
+    ].filter((n): n is HTMLLIElement => !!n);
     show(
       el('div', { class: 'result' }, el('p', { class: 'total' }, String(r.total)), el('div', {}, el('h2', {}, r.grade[0].toUpperCase() + r.grade.slice(1)), el('p', {}, `von 100 Punkten, +${talerFor(r.total)} Taler`))),
       el('dl', { class: 'bars' }, ...rows.flatMap(([n, v, max]) => [el('dt', {}, n), el('dd', {}, el('meter', { min: 0, max, value: v }), el('span', {}, `${v} / ${max}`))])),
       r.missedRedflags.length > 0 && el('p', { class: 'verdict bad' }, 'Eine Red Flag hat gefehlt. Darum gibt es höchstens 79 Punkte.'),
-      missed.length + missedTests.length + useless.length > 0 && el('section', {}, el('h3', {}, 'Das hat gefehlt'), el('ul', {},
+      good.length > 0 && el('p', { class: 'verdict good' }, el('strong', {}, 'Das lief gut: '), good.join(', ')),
+      missed.length + missedTests.length + useless.length + wrong.length + wrongTherapy.length > 0 && el('section', {}, el('h3', {}, 'Das hat Punkte gekostet'), el('ul', {}, ...wrong,
         ...missed.map((q) => el('li', {}, el('strong', {}, `${q.label} `), rich(q.why!))),
         ...missedTests.map((t) => el('li', {}, el('strong', {}, `${t.name}: `), rich(t.meaning))),
-        ...useless.map((t) => el('li', {}, el('strong', {}, `${t.name} war nicht nötig: `), rich(t.meaning))))),
+        ...useless.map((t) => el('li', {}, el('strong', {}, `${t.name} war nicht nötig: `), rich(t.meaning))),
+        ...wrongTherapy)),
       el('section', {}, el('h3', {}, 'Nimm das mit'), el('ul', {}, ...c.lessons.map((l) => el('li', {}, rich(l))))),
       el('details', {}, el('summary', {}, 'Quellen'), el('ul', {}, ...c.sources.map((q) => el('li', {}, el('a', { href: q.url, target: '_blank', rel: 'noopener' }, q.text))))),
-      !c.reviewed && el('p', { class: 'draft' }, 'Entwurf: Dieser Fall ist noch nicht fachlich geprüft.'),
       el('div', { class: 'row end' }, button('Zurück ins Studio', onDone, 'primary')),
     );
   }

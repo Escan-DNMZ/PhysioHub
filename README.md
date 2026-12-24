@@ -11,6 +11,7 @@ npm install
 npm run dev      # Spiel lokal öffnen
 npm test         # Regeln, Falldaten, Spielstand, Wegfindung
 npm run build && npm run e2e   # spielt das Spiel im Browser durch (braucht Playwright)
+node scripts/single.mjs spiel.html   # alles in einer einzigen HTML-Datei
 ```
 
 ## Aufbau

@@ -18,6 +18,8 @@ const browser = await chromium.launch();
 mkdirSync('shots', { recursive: true });
 
 const SIZES = {
+  land: { viewport: { width: 740, height: 360 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
+  small: { viewport: { width: 768, height: 600 } },
   desk: { viewport: { width: 1280, height: 800 } },
   phone: { viewport: { width: 360, height: 740 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
 };
@@ -31,16 +33,26 @@ async function start(size, init) {
   p.on('pageerror', (e) => errors.push(e.message));
   p.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await p.goto(url);
+  if (!init) await p.getByRole('button', { name: 'Los geht es' }).click();
   const shot = async (name) => {
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${size}/${name}: horizontal overflow`);
     await p.screenshot({ path: `shots/${size}-${name}.png` });
   };
   const btn = (name, exact = true) => p.getByRole('button', { name, exact });
-  const click = (name, exact) => btn(name, exact).first().click();
+  let prev = { x: -99, y: -99, at: 0 };
+  const click = async (name, exact) => {
+    const b = btn(name, exact).first();
+    await b.scrollIntoViewIfNeeded();
+    const q = await b.boundingBox();
+    // Gleiche Stelle kurz hintereinander gilt im Spiel als Doppeltipp.
+    if (q && Math.hypot(q.x + q.width / 2 - prev.x, q.y + q.height / 2 - prev.y) < 60) await p.waitForTimeout(Math.max(0, 420 - (Date.now() - prev.at)));
+    await b.click();
+    prev = q ? { x: q.x + q.width / 2, y: q.y + q.height / 2, at: Date.now() } : prev;
+  };
   return { ctx, p, errors, shot, btn, click };
 }
 const state = async (p) => {
-  const [x, y, patient, cx, cy, scale] = (await p.locator('canvas.world').getAttribute('data-state')).split(',');
+  const [x, y, patient, cx, cy, scale] = (await p.locator('canvas.world[data-state]').getAttribute('data-state')).split(',');
   return { x: +x, y: +y, patient, cx: +cx, cy: +cy, scale: +scale };
 };
 /** Tippt auf eine Stelle der Welt, notfalls in Etappen, wenn sie nicht im Bild ist. */
@@ -50,7 +62,7 @@ async function tapWorld(p, wx, wy) {
   const v = p.viewportSize();
   const k = s.scale / dpr;
   const x = Math.max(12, Math.min(v.width - 12, (wx - s.cx) * k));
-  const y = Math.max(170, Math.min(v.height - 90, (wy - s.cy) * k));
+  const y = Math.max(v.height < 500 ? 60 : 170, Math.min(v.height - 90, (wy - s.cy) * k));
   await p.mouse.click(x, y);
 }
 async function walkTo(p, wx, wy, promptText) {
@@ -213,7 +225,7 @@ async function sloppy() {
   // Falscher Notfall
   await click('Notfall');
   await click('Ja, Notfall');
-  await p.locator('.bubble', { hasText: 'Rettungsdienst brauchen wir hier nicht' }).waitFor();
+  await p.locator('.bubble', { hasText: 'Rettungsdienst ist hier nicht nötig' }).waitFor();
   await click('Weiter');
   await click('Hypothese aufstellen');
   await click('Isolierte Innenmeniskusläsion');
@@ -237,7 +249,8 @@ async function sloppy() {
   await click('Rehabilitation starten');
   const total = await rehab(t, true);
   assert.equal(total, 25 + 10 + 0 + 0 + 6);
-  assert.match(await p.locator('.panel').textContent(), /höchstens 79/);
+  const review = await p.locator('.panel').textContent();
+  for (const r of [/höchstens 79/, /Erste Entscheidung/, /Deine Hypothese war/, /Achte Woche/, /Das lief gut/]) assert.match(review, r);
   await click('Zurück ins Studio');
   assert.match(await p.locator('.taler').textContent(), /^5 Taler/);
   assert.equal((await state(p)).patient, 'wartet');
@@ -245,22 +258,63 @@ async function sloppy() {
   await t.ctx.close();
 }
 
+/** Doppeltipps, Querformat und Ziehen während der Vorführung. */
+async function clumsy(size) {
+  const t = await start(size);
+  const { p, click, btn, shot } = t;
+  await enter(t);
+  const twice = async (name, gap) => {
+    const q = await btn(name).first().boundingBox();
+    const at = [q.x + q.width / 2, q.y + q.height / 2];
+    await p.mouse.click(...at);
+    await p.waitForTimeout(gap);
+    await p.mouse.click(...at);
+  };
+  await btn(/Wie genau/).scrollIntoViewIfNeeded();
+  await twice(/Wie genau/, 120);
+  assert.equal(await p.locator('.pips .on').count(), 6, 'double tap used two questions');
+  await p.waitForTimeout(420);
+  await click('Hypothese aufstellen');
+  await shot('20-hypothese');
+  await click('Patellaluxation');
+  await btn('Untersuchen').scrollIntoViewIfNeeded();
+  await p.waitForTimeout(420);
+  await twice('Untersuchen', 100);
+  await p.getByRole('heading', { name: 'Welche Tests' }).waitFor({ timeout: 1500 });
+  // Test öffnen und ohne Verlust wieder verlassen
+  await click('McMurray-Test');
+  await shot('21-test');
+  const [head, top] = [await p.getByRole('heading', { name: 'McMurray-Test' }).boundingBox(), await p.locator('.case-top').boundingBox()];
+  assert.ok(head.y >= top.y + top.height - 1, 'new step does not start at the top');
+  await click('Anderer Test');
+  assert.match(await p.locator('.panel').textContent(), /noch 4 von 4 Tests/);
+  await click('McMurray-Test');
+  await click('Einfach ausführen');
+  await drag(p, 0, -30);
+  await p.mouse.up();
+  await p.locator('.finding').waitFor();
+  assert.deepEqual(t.errors, []);
+  await t.ctx.close();
+}
+
 async function storage() {
   const a = await start('desk', () => localStorage.setItem('physiohub', '{"version":1,"taler":"x"'));
   await a.p.getByRole('heading', { name: 'Spielstand zurückgesetzt' }).waitFor();
+  await a.click('Verstanden');
   await a.click('Los geht es');
   assert.match(await a.p.locator('.taler').textContent(), /^0 Taler/);
   assert.deepEqual(a.errors, []);
   await a.ctx.close();
   const b = await start('desk', () => Object.defineProperty(window, 'localStorage', { get() { throw new Error('blocked'); } }));
   assert.match(await b.p.locator('.taler').textContent(), /^0 Taler/);
+  await b.click('Los geht es');
   await b.click(/^Animation/);
   assert.match(await b.btn(/^Animation/).textContent(), /aus$/);
   assert.deepEqual(b.errors, []);
   await b.ctx.close();
 }
 
-const runs = { 'perfect desk': () => perfect('desk'), 'perfect phone': () => perfect('phone'), sloppy, storage };
+const runs = { 'perfect desk': () => perfect('desk'), 'perfect phone': () => perfect('phone'), sloppy, storage, ...Object.fromEntries(['land', 'small', 'phone', 'desk'].map((s) => [`clumsy ${s}`, () => clumsy(s)])) };
 const results = await Promise.allSettled(Object.values(runs).map((f) => f()));
 let bad = 0;
 results.forEach((r, i) => {

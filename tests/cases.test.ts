@@ -11,6 +11,9 @@ it('reports problems instead of throwing', () => {
   expect(validateCase({ ...knieVkb, correctHypothesis: 'x' }).join()).toMatch(/Hypothese/);
   expect(validateCase({ ...knieVkb, maxQuestions: 3 }).join()).toMatch(/passen/);
 });
+it('the load slider never starts inside a correct range', () => {
+  for (const p of knieVkb.phases) expect(p.load[0]).toBeGreaterThan(0);
+});
 it('patient answers never name the diagnosis', () => {
   for (const q of knieVkb.questions) expect(q.answer).not.toMatch(/kreuzband|VKB|meniskus/i);
 });

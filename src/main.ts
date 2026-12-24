@@ -33,5 +33,22 @@ function fall(): void {
   scene?.stop();
   scene = runCase(app, knieVkb, game, gym);
 }
+
+// Doppeltipps: Nach einem Klick rutscht oft schon der nächste Bildschirm unter den Finger.
+let tap = { x: -99, y: -99, at: -999 };
+document.addEventListener('click', (e) => {
+  if (e.detail === 0) return; // Tastatur
+  const again = e.timeStamp - tap.at < 350 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 30;
+  if (again) {
+    e.preventDefault();
+    e.stopPropagation();
+  } else tap = { x: e.clientX, y: e.clientY, at: e.timeStamp };
+}, true);
+
+async function welcome(): Promise<void> {
+  if (loaded.damaged) await ask('Spielstand zurückgesetzt', 'Dein gespeicherter Stand war beschädigt und ließ sich nicht lesen. Du startest neu.', 'Verstanden');
+  if (Object.keys(save.results).length === 0)
+    await ask('Dein erster Tag', 'Du bist Physio mit eigenem Raum im Studio. Mit deiner sektoralen Heilpraktikererlaubnis darfst du Leute hier direkt ansehen, sonst läuft das über eine ärztliche Verordnung. Lauf mit WASD oder den Pfeiltasten, oder tippe dorthin, wo du hinwillst.', 'Los geht es');
+}
 gym();
-if (loaded.damaged) void ask('Spielstand zurückgesetzt', 'Dein gespeicherter Stand war beschädigt und ließ sich nicht lesen. Du startest neu.', 'Los geht es');
+void welcome();

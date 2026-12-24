@@ -106,6 +106,13 @@ describe('Punkte', () => {
     g.completeTest(ids('irrelevant')[0], true);
     expect(g.score().tests).toBe(12);
   });
+  it('reports what the first attempt per phase was', () => {
+    const s = createSession(c);
+    s.treat(0, wrong(0), 100);
+    s.treat(0, right(0), mid(0));
+    s.treat(1, right(1), mid(1));
+    expect(s.firstAttempts()).toEqual([{ optionOk: false, load: 'high' }, { optionOk: true, load: 'ok' }, null]);
+  });
   it('an empty run fails', () => {
     expect(createSession(c).score()).toMatchObject({ total: 0, grade: 'nicht bestanden' });
   });

@@ -77,7 +77,7 @@ export const knieVkb: CaseDef = {
     {
       id: 'schublade-v', name: 'Vordere Schublade', value: 'useful',
       game: { type: 'hold', pose: 'flex90', grips: ['femur', 'patella', 'tibia', 'fuss'], correct: ['tibia', 'fuss'], direction: 'right', give: 6, hint: 'Knie 90 Grad. Fuß fixieren, Tibiakopf nach ventral ziehen.' },
-      finding: 'Etwas mehr Schub als links, aber Jonas spannt die Hamstrings gegen.',
+      finding: 'Etwas mehr Schub als links, aber Jonas spannt mit den Hamstrings dagegen.',
       meaning: 'Bei einem frischen, geschwollenen Knie wird die vordere Schublade leicht falsch negativ. Ein unklares Ergebnis schließt die Ruptur nicht aus.',
     },
     {
@@ -88,7 +88,7 @@ export const knieVkb: CaseDef = {
     },
     {
       id: 'valgus', name: 'Valgusstress in 30 Grad', value: 'useful',
-      game: { type: 'hold', pose: 'frontal', grips: ['aussen', 'innen', 'patella', 'fuss'], correct: ['aussen', 'fuss'], direction: 'right', give: 2, hint: 'Rechtes Bein von vorn. Von lateral gegen das Knie drücken, Unterschenkel halten.' },
+      game: { type: 'hold', pose: 'frontal', grips: ['aussen', 'innen', 'patella', 'fuss'], correct: ['aussen', 'fuss'], direction: 'right', give: 2, hint: 'Rechtes Bein von vorn, Knie leicht gebeugt. Von lateral gegen das Knie drücken, Unterschenkel halten.' },
       finding: 'Kein vermehrtes Aufklappen, kein Schmerz am Innenband.',
       meaning: 'Kein Hinweis auf eine Begleitverletzung des Innenbands.',
     },
@@ -100,9 +100,9 @@ export const knieVkb: CaseDef = {
     },
     {
       id: 'mcmurray', name: 'McMurray-Test', value: 'useful',
-      game: { type: 'watch', motion: 'beugen', range: 130, reactsAt: 95, hint: 'Beuge das Knie langsam und lass los, sobald Jonas reagiert.' },
-      finding: 'Schmerz ab etwa 95 Grad wegen der Schwellung, kein Schnappen.',
-      meaning: 'Bei dickem Knie nur eingeschränkt beurteilbar. Eine Meniskusverletzung ist damit nicht ausgeschlossen, das klärt das MRT.',
+      game: { type: 'watch', motion: 'beugen', range: 130, reactsAt: 95, hint: 'Der Test beginnt in maximaler Beugung. Führe das Knie langsam dorthin und lass los, sobald Jonas reagiert.' },
+      finding: 'Ab etwa 95 Grad stoppt der Schmerz. Die volle Beugung, mit der der Test anfängt, erreicht Jonas nicht.',
+      meaning: 'Eigentlich führst du das Knie aus voller Beugung mit Innen- oder Außenrotation des Unterschenkels in die Streckung und tastest dabei den Gelenkspalt. Schnappen oder Schmerz dort spricht für den Meniskus. Hier ist der Test nicht beurteilbar, das klärt das MRT.',
     },
     {
       id: 'zohlen', name: 'Zohlen-Zeichen', value: 'irrelevant',
@@ -121,7 +121,7 @@ export const knieVkb: CaseDef = {
   decisionFeedback: {
     abklaeren: 'Sehe ich auch so. Verdacht auf eine Bandruptur gehört zeitnah zur Orthopädie, am besten mit MRT. Bis dahin: entlasten, Stützen, keine Drehbewegungen.',
     behandeln: 'Moment, nicht direkt losbehandeln. Das Knie ist instabil und geschwollen. Bei Verdacht auf Bandruptur schicken wir ihn erst zur Orthopädie.',
-    notfall: 'Den Rettungsdienst brauchen wir hier nicht: Er kann gehen, der Fuß ist warm und das Gefühl ist da. Zur Orthopädie muss er trotzdem zeitnah.',
+    notfall: 'Der Rettungsdienst ist hier nicht nötig. Frag bei jedem frisch verletzten Knie nach Belastbarkeit, Gefühl und Durchblutung, dann kannst du das sicher einschätzen.',
   },
   report:
     'MRT: Vorderes Kreuzband komplett gerissen, Menisken und Seitenbänder intakt. Jonas will wieder springen und hat sich mit der Orthopädin für eine VKB-Plastik mit Semitendinosussehne entschieden. Er kommt mit Verordnung zu dir zurück.',

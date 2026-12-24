@@ -24,6 +24,7 @@ export const GLOSSARY: Record<string, string> = {
   Streckdefizit: 'Dizin tam düzleşememesi.',
   Transplantat: 'Kopan bağın yerine konan tendon parçası.',
   'VKB-Plastik': 'Ön çapraz bağın bir tendonla yeniden yapıldığı ameliyat.',
+  'VKB-Ruptur': 'Ön çapraz bağın kopması.',
   VKB: 'Vorderes Kreuzband: ön çapraz bağ.',
   Semitendinosussehne: 'Uyluk arkasındaki semitendinosus kasının tendonu. Sık kullanılan greft.',
   neuromuskuläres: 'Sinir ve kasın birlikte çalışmasını geliştiren: denge, kontrol, tepki.',

@@ -31,10 +31,12 @@ export function solution(t: TestDef): string {
  * Ein Handgriff auf der Bühne. onResult bekommt, ob er sauber war.
  * Gibt eine Funktion zurück, die alle Zeiger-Ereignisse löst.
  */
-export function runTest(stage: Stage, panel: HTMLElement, t: TestDef, still: () => boolean, onResult: (clean: boolean) => void): () => void {
+export function runTest(stage: Stage, panel: HTMLElement, t: TestDef, still: () => boolean, onResult: (clean: boolean) => void, onBack: () => void): () => void {
   const abort = new AbortController();
   const on = { signal: abort.signal };
   let done = false;
+  /** Während der Vorführung zählen eigene Bewegungen nicht. */
+  let showing = false;
   const finish = (clean: boolean) => {
     if (done) return;
     done = true;
@@ -42,6 +44,13 @@ export function runTest(stage: Stage, panel: HTMLElement, t: TestDef, still: () 
     stage.canvas.style.cursor = '';
     onResult(clean);
   };
+  const back = () => button('Anderer Test', () => {
+    if (done || showing) return;
+    done = true;
+    abort.abort();
+    stage.canvas.style.cursor = '';
+    onBack();
+  });
   stage.canvas.style.cursor = 'grab';
   if (t.game.type === 'hold') hold(t.game);
   else watch(t.game);
@@ -92,14 +101,14 @@ export function runTest(stage: Stage, panel: HTMLElement, t: TestDef, still: () 
       list.append(b);
       marks.set(id, [mark, b]);
     }
-    panel.replaceChildren(el('h2', {}, t.name), el('p', {}, rich(g.hint)), list, status, el('div', { class: 'row' }, go, auto));
+    panel.replaceChildren(el('h2', {}, t.name), el('p', {}, rich(g.hint)), list, status, el('div', { class: 'row' }, go, auto, back()));
     refresh();
 
     function startPull(): void {
       stage.overlay.replaceChildren();
       const [ax, ay] = axisOf(g);
       status.textContent = 'Jetzt im Bild ziehen und loslassen.';
-      panel.replaceChildren(el('h2', {}, t.name), el('p', {}, rich(g.hint)), status, el('div', { class: 'row' }, button('Griff ändern', () => { stage.canvas.style.cursor = 'grab'; abortPull.abort(); stage.overlay.replaceChildren(); hold(g); }), auto));
+      panel.replaceChildren(el('h2', {}, t.name), el('p', {}, rich(g.hint)), status, el('div', { class: 'row' }, button('Griff ändern', () => { stage.canvas.style.cursor = 'grab'; abortPull.abort(); stage.overlay.replaceChildren(); hold(g); }), auto, back()));
       let from: { x: number; y: number } | null = null;
       let [dx, dy] = [0, 0];
       const abortPull = new AbortController();
@@ -107,6 +116,7 @@ export function runTest(stage: Stage, panel: HTMLElement, t: TestDef, still: () 
       const o = { signal: abortPull.signal };
       const reset = () => {
         from = null;
+        if (showing) return;
         st.shift = 0;
         st.patella = 0;
         mood = 'neutral';
@@ -118,7 +128,7 @@ export function runTest(stage: Stage, panel: HTMLElement, t: TestDef, still: () 
         try { stage.canvas.setPointerCapture(e.pointerId); } catch { /* Zeiger ist schon weg */ }
       }, o);
       stage.canvas.addEventListener('pointermove', (e) => {
-        if (!from) return;
+        if (!from || showing) return;
         const q = stage.point(e);
         dx = q.x - from.x;
         dy = q.y - from.y;
@@ -132,7 +142,7 @@ export function runTest(stage: Stage, panel: HTMLElement, t: TestDef, still: () 
         mood = Math.abs(along) > 0.6 ? 'sorge' : 'denkt';
       }, o);
       stage.canvas.addEventListener('pointerup', () => {
-        if (!from) return;
+        if (!from || showing) return;
         const [a, b] = [dx, dy];
         reset();
         if (Math.hypot(a, b) >= 6) finish(gradeHold(g, chosen, a, b));
@@ -141,6 +151,7 @@ export function runTest(stage: Stage, panel: HTMLElement, t: TestDef, still: () 
     }
 
     async function demo(): Promise<void> {
+      showing = true;
       chosen.splice(0, chosen.length, ...g.correct);
       stage.overlay.replaceChildren();
       panel.querySelectorAll('button').forEach((b) => (b.disabled = true));
@@ -166,15 +177,17 @@ export function runTest(stage: Stage, panel: HTMLElement, t: TestDef, still: () 
       gauge.textContent = `${Math.round(st.angle ?? 0)} Grad`;
     });
     const auto = button('Einfach ausführen', async () => {
+      showing = true;
       auto.disabled = true;
       const end = g.reactsAt ?? g.range;
       if (!still()) await stage.animate(1600, (ms) => (st.angle = (end * ms) / 1600));
       finish(true);
     });
-    panel.replaceChildren(el('h2', {}, t.name), el('p', {}, rich(g.hint)), el('p', {}, 'Im Bild gedrückt halten und nach oben ziehen. Achte auf das Gesicht.'), gauge, el('div', { class: 'row' }, auto));
+    panel.replaceChildren(el('h2', {}, t.name), el('p', {}, rich(g.hint)), el('p', {}, 'Im Bild gedrückt halten und nach oben ziehen. Achte auf das Gesicht.'), gauge, el('div', { class: 'row' }, auto, back()));
     let from: { x: number; y: number } | null = null;
     const reset = () => {
       from = null;
+      if (showing) return;
       st.angle = 0;
       peak = 0;
     };
@@ -184,13 +197,13 @@ export function runTest(stage: Stage, panel: HTMLElement, t: TestDef, still: () 
       try { stage.canvas.setPointerCapture(e.pointerId); } catch { /* Zeiger ist schon weg */ }
     }, on);
     stage.canvas.addEventListener('pointermove', (e) => {
-      if (!from) return;
+      if (!from || showing) return;
       const q = stage.point(e);
       st.angle = Math.max(0, Math.min(g.range, ((from.y - q.y) / 105) * g.range));
       peak = Math.max(peak, st.angle);
     }, on);
     stage.canvas.addEventListener('pointerup', () => {
-      if (!from) return;
+      if (!from || showing) return;
       const reached = peak;
       reset();
       if (reached >= 6) finish(gradeWatch(g, reached));

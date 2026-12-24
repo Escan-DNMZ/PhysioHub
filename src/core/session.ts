@@ -3,6 +3,11 @@ import type { CaseDef, Decision } from './types';
 export type Grade = 'nicht bestanden' | 'bestanden' | 'gut' | 'sehr gut';
 export type LoadResult = 'low' | 'ok' | 'high';
 
+export interface Attempt {
+  optionOk: boolean;
+  load: LoadResult;
+}
+
 export interface Score {
   anamnese: number;
   redflags: number;
@@ -30,7 +35,7 @@ export function createSession(c: CaseDef) {
   const asked = new Set<string>();
   const tested = new Set<string>();
   const unclear = new Set<string>();
-  const firstTreat = new Map<number, number>();
+  const firstTreat = new Map<number, Attempt>();
   let hypothesis: string | null = null;
   let firstDecision: Decision | null = null;
 
@@ -73,15 +78,17 @@ export function createSession(c: CaseDef) {
     },
 
     /** Punkte zählen nur beim ersten Versuch, korrigieren darf man immer. */
-    treat(phase: number, option: string, load: number): { optionOk: boolean; load: LoadResult } {
+    treat(phase: number, option: string, load: number): Attempt {
       const p = c.phases[phase];
       const optionOk = !!p.options.find((o) => o.id === option)?.correct;
       const result: LoadResult = load < p.load[0] ? 'low' : load > p.load[1] ? 'high' : 'ok';
-      if (!firstTreat.has(phase)) {
-        firstTreat.set(phase, (optionOk ? OPTION_POINTS : 0) + (result === 'ok' ? LOAD_POINTS : 0));
-      }
-      return { optionOk, load: result };
+      const attempt = { optionOk, load: result };
+      if (!firstTreat.has(phase)) firstTreat.set(phase, attempt);
+      return attempt;
     },
+
+    /** Erster Versuch je Phase, null = nicht gespielt. */
+    firstAttempts: (): (Attempt | null)[] => c.phases.map((_, i) => firstTreat.get(i) ?? null),
 
     score(): Score {
       const key = c.questions.filter((q) => q.kind === 'key');
@@ -94,7 +101,7 @@ export function createSession(c: CaseDef) {
       const tests = Math.min(20, Math.max(0, raw));
       const hypothese = hypothesis === c.correctHypothesis ? 20 : 0;
       const behandlung =
-        (firstDecision === c.decision ? DECISION_POINTS : 0) + [...firstTreat.values()].reduce((a, b) => a + b, 0);
+        (firstDecision === c.decision ? DECISION_POINTS : 0) + [...firstTreat.values()].reduce((n, a) => n + (a.optionOk ? OPTION_POINTS : 0) + (a.load === 'ok' ? LOAD_POINTS : 0), 0);
       const sum = anamnese + redflags + tests + hypothese + behandlung;
       const total = missedRedflags.length ? Math.min(REDFLAG_CAP, sum) : sum;
       return { anamnese, redflags, tests, hypothese, behandlung, total, grade: gradeOf(total), missedRedflags };
