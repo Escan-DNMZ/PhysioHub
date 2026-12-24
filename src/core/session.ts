@@ -8,6 +8,12 @@ export interface Attempt {
   load: LoadResult;
 }
 
+/** Erster Versuch einer Phase, mit dem, was gewählt wurde. */
+export interface FirstAttempt extends Attempt {
+  option: string;
+  value: number;
+}
+
 export interface Score {
   anamnese: number;
   redflags: number;
@@ -35,7 +41,7 @@ export function createSession(c: CaseDef) {
   const asked = new Set<string>();
   const tested = new Set<string>();
   const unclear = new Set<string>();
-  const firstTreat = new Map<number, Attempt>();
+  const firstTreat = new Map<number, FirstAttempt>();
   let hypothesis: string | null = null;
   let firstDecision: Decision | null = null;
 
@@ -83,12 +89,12 @@ export function createSession(c: CaseDef) {
       const optionOk = !!p.options.find((o) => o.id === option)?.correct;
       const result: LoadResult = load < p.load[0] ? 'low' : load > p.load[1] ? 'high' : 'ok';
       const attempt = { optionOk, load: result };
-      if (!firstTreat.has(phase)) firstTreat.set(phase, attempt);
+      if (!firstTreat.has(phase)) firstTreat.set(phase, { ...attempt, option, value: load });
       return attempt;
     },
 
     /** Erster Versuch je Phase, null = nicht gespielt. */
-    firstAttempts: (): (Attempt | null)[] => c.phases.map((_, i) => firstTreat.get(i) ?? null),
+    firstAttempts: (): (FirstAttempt | null)[] => c.phases.map((_, i) => firstTreat.get(i) ?? null),
 
     score(): Score {
       const key = c.questions.filter((q) => q.kind === 'key');

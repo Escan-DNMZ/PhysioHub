@@ -1,3 +1,4 @@
+import { topicIds } from './review';
 import type { CaseDef } from './types';
 
 /** Prüft Falldaten. Leere Liste = in Ordnung. */
@@ -33,6 +34,12 @@ export function validateCase(input: unknown): string[] {
   for (const p of phases) {
     need(p.options.filter((o) => o.correct).length === 1, `${p.title}: genau eine richtige Option nötig`);
     need(p.load[0] < p.load[1] && p.load[0] > 0 && p.load[1] < 100, `${p.title}: Lastbereich falsch`);
+  }
+  need(c.takeaway?.title && c.takeaway.text && c.testAdvice, 'Merksatz oder Testhinweis fehlt');
+  need(hypotheses.every((h) => h.why), 'Hypothesen brauchen eine Begründung');
+  for (const id of topicIds({ ...c, questions, tests, phases } as CaseDef)) {
+    const options = c.checks?.[id]?.options ?? [];
+    need(options.length >= 3 && options.filter((o) => o.correct).length === 1 && options.every((o) => o.feedback), `${id}: Testfrage fehlt oder ist unvollständig`);
   }
   return out;
 }

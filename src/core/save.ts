@@ -7,6 +7,8 @@ export interface Save {
   version: 1;
   taler: number;
   results: Record<string, Result>;
+  /** Merkheft: Themen je Fall, die noch nicht sitzen. */
+  open: Record<string, string[]>;
   settings: { reducedMotion: boolean; sound: boolean };
 }
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
@@ -17,13 +19,20 @@ export const defaults = (): Save => ({
   version: 1,
   taler: 0,
   results: {},
+  open: {},
   settings: { reducedMotion: false, sound: true },
 });
 
 const count = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0;
 const record = (o: unknown): o is Record<string, unknown> => typeof o === 'object' && o !== null && !Array.isArray(o);
 
-function isSave(s: unknown): s is Save {
+/** Ältere Spielstände haben kein Merkheft, und ein kaputtes soll nicht alles kosten. */
+function readOpen(o: unknown): Save['open'] {
+  if (!record(o)) return {};
+  return Object.fromEntries(Object.entries(o).flatMap(([k, v]) => (Array.isArray(v) ? [[k, v.filter((x) => typeof x === 'string')]] : [])));
+}
+
+function isSave(s: unknown): s is Omit<Save, 'open'> {
   return (
     record(s) &&
     s.version === 1 &&
@@ -55,7 +64,7 @@ export function loadSave(store: Store | null = browserStore()): { save: Save; da
   if (raw === null) return { save: defaults(), damaged: false };
   try {
     const parsed: unknown = JSON.parse(raw);
-    if (isSave(parsed)) return { save: parsed, damaged: false };
+    if (isSave(parsed)) return { save: { ...parsed, open: readOpen((parsed as Partial<Save>).open) }, damaged: false };
   } catch {
     // Fällt unten auf den Standard zurück.
   }
@@ -85,3 +94,6 @@ export function recordResult(save: Save, caseId: string, total: number): Save {
     },
   };
 }
+
+export const setOpen = (save: Save, caseId: string, topics: string[]): Save => ({ ...save, open: { ...save.open, [caseId]: topics } });
+export const solved = (save: Save, caseId: string, topic: string): Save => setOpen(save, caseId, (save.open[caseId] ?? []).filter((t) => t !== topic));

@@ -1,5 +1,6 @@
 import { play } from '../audio';
-import { recordResult, talerFor } from '../core/save';
+import { BONUS, mistakes, topicOf, type Mistake } from '../core/review';
+import { recordResult, setOpen, talerFor } from '../core/save';
 import { createSession } from '../core/session';
 import type { CaseDef, Decision, Mood, TestDef } from '../core/types';
 import { reduced, type Game, type Scene } from '../game';
@@ -8,8 +9,10 @@ import { drawLeg } from '../gfx/leg';
 import { drawJonas, drawLena } from '../gfx/patient';
 import { ask, button, el } from '../ui/dom';
 import { rich } from '../ui/glossary';
+import { mark } from '../ui/merkheft';
+import { quiz } from '../ui/quiz';
 import { Stage } from './stage';
-import { runTest, solution } from './test';
+import { runTest, showTest, solution } from './test';
 
 const STEPS = ['Anamnese', 'Hypothese', 'Tests', 'Entscheidung', 'Therapie', 'Auswertung'] as const;
 type Step = (typeof STEPS)[number];
@@ -332,40 +335,103 @@ export function runCase(host: HTMLElement, c: CaseDef, game: Game, onDone: () =>
     const r = s.score();
     if (!finished) {
       finished = true;
-      game.update(recordResult(game.save, c.id, r.total));
+      errors = mistakes(c, s);
+      game.update(setOpen(recordResult(game.save, c.id, r.total), c.id, errors.map((m) => m.topic)));
       play('muenze');
     }
+    stage.overlay.replaceChildren();
     jonas('froh', '', true);
     const rows: [string, number, number][] = [
       ['Anamnese', r.anamnese, 25], ['Red Flags', r.redflags, 20], ['Testauswahl', r.tests, 20], ['Hypothese', r.hypothese, 20], ['Entscheidung und Therapie', r.behandlung, 15],
     ];
-    const missed = c.questions.filter((q) => q.why && !s.asked.has(q.id)).sort((a, b) => (a.kind === 'redflag' ? 0 : 1) - (b.kind === 'redflag' ? 0 : 1));
-    const missedTests = c.tests.filter((t) => t.value === 'required' && !s.tested.has(t.id));
-    const useless = c.tests.filter((t) => t.value === 'irrelevant' && s.tested.has(t.id));
-    const li = (head: string, text: string) => el('li', {}, el('strong', {}, `${head} `), rich(text));
     const good = rows.filter(([, v, max]) => v === max).map(([n]) => n);
-    const wrongTherapy = s.firstAttempts().flatMap((a, i) => {
-      const ph = c.phases[i];
-      if (!a || (a.optionOk && a.load === 'ok')) return [];
-      return [li(`${ph.title}:`, [!a.optionOk && ph.options.find((o) => o.correct)!.feedback, a.load !== 'ok' && ph[a.load]].filter(Boolean).join(' '))];
-    });
-    const wrong = [
-      s.hypothesis !== c.correctHypothesis && li('Deine Hypothese war eine andere:', `Gesucht war: ${c.hypotheses.find((h) => h.id === c.correctHypothesis)!.label}.`),
-      s.firstDecision !== null && s.firstDecision !== c.decision && li('Erste Entscheidung:', c.decisionFeedback[s.firstDecision]),
-    ].filter((n): n is HTMLLIElement => !!n);
     show(
       el('div', { class: 'result' }, el('p', { class: 'total' }, String(r.total)), el('div', {}, el('h2', {}, r.grade[0].toUpperCase() + r.grade.slice(1)), el('p', {}, `von 100 Punkten, +${talerFor(r.total)} Taler`))),
       el('dl', { class: 'bars' }, ...rows.flatMap(([n, v, max]) => [el('dt', {}, n), el('dd', {}, el('meter', { min: 0, max, value: v }), el('span', {}, `${v} / ${max}`))])),
       r.missedRedflags.length > 0 && el('p', { class: 'verdict bad' }, 'Eine Red Flag hat gefehlt. Darum gibt es höchstens 79 Punkte.'),
       good.length > 0 && el('p', { class: 'verdict good' }, el('strong', {}, 'Das lief gut: '), good.join(', ')),
-      missed.length + missedTests.length + useless.length + wrong.length + wrongTherapy.length > 0 && el('section', {}, el('h3', {}, 'Das hat Punkte gekostet'), el('ul', {}, ...wrong,
-        ...missed.map((q) => el('li', {}, el('strong', {}, `${q.label} `), rich(q.why!))),
-        ...missedTests.map((t) => el('li', {}, el('strong', {}, `${t.name}: `), rich(t.meaning))),
-        ...useless.map((t) => el('li', {}, el('strong', {}, `${t.name} war nicht nötig: `), rich(t.meaning))),
-        ...wrongTherapy)),
-      el('section', {}, el('h3', {}, 'Nimm das mit'), el('ul', {}, ...c.lessons.map((l) => el('li', {}, rich(l))))),
+      errors.length > 0 && el('section', {}, el('h3', {}, 'Das schauen wir uns an'), el('ul', {}, ...errors.map((m) => el('li', {}, el('strong', {}, `${m.area}: `), topicOf(c, m.topic)!.title)))),
+      el('div', { class: 'row end' }, button('Zurück ins Studio', onDone),
+        errors.length > 0 ? button('Fehler besprechen', () => besprechung(0), 'primary') : button(`Was du von ${first} lernst`, merksatz, 'primary')),
       el('details', {}, el('summary', {}, 'Quellen'), el('ul', {}, ...c.sources.map((q) => el('li', {}, el('a', { href: q.url, target: '_blank', rel: 'noopener' }, q.text))))),
-      el('div', { class: 'row end' }, button('Zurück ins Studio', onDone, 'primary')),
+    );
+  }
+
+  // --- Fehlerbesprechung: ein Fehler je Bildschirm, danach eine Prüfungsfrage ---
+  const first = c.patient.name.split(' ')[0];
+  let errors: Mistake[] = [];
+  let sitzt = 0;
+
+  /** Das passende Bild zum Fehler. */
+  function picture(m: Mistake): void {
+    stage.overlay.replaceChildren();
+    stage.clock.hidden = true;
+    const [kind, key] = m.topic.split(':');
+    const test = kind === 't' ? c.tests.find((t) => t.id === key) : undefined;
+    if (m.quote) return jonas(c.questions.find((q) => q.id === key)!.mood, m.quote);
+    if (test) return showTest(stage, test, still);
+    if (kind === 'hyp') {
+      Object.assign(view, { state: 'ruptur', grow: 1, load: 0, irritation: 0 });
+      stage.show(kneePainter);
+      return label('vkb', 'Vorderes Kreuzband, gerissen', 'hit');
+    }
+    if (kind === 'p') {
+      const i = Number(key);
+      Object.assign(view, { state: i ? c.phases[i - 1].graft : 'op', grow: 1, load: m.load!.value, irritation: m.load!.result === 'high' ? 1 : 0 });
+      stage.show(kneePainter);
+      return label('vkb', 'Transplantat');
+    }
+    if (kind === 'auswahl') return showTest(stage, c.tests.find((t) => t.value === 'useful' && !s.tested.has(t.id))!, still);
+    lena('neutral', m.why.join(' '));
+  }
+  function besprechung(i: number): void {
+    const m = errors[i];
+    const test = c.tests.find((t) => `t:${t.id}` === m.topic && t.value === 'required');
+    picture(m);
+    show(
+      el('p', { class: 'count' }, `Fehler ${i + 1} von ${errors.length}: ${m.area}`),
+      el('h2', {}, m.title),
+      el('dl', { class: 'versus' }, el('div', {}, el('dt', {}, 'Du'), el('dd', {}, m.yours)), el('div', { class: 'better' }, el('dt', {}, 'Besser'), el('dd', {}, m.better))),
+      m.quote ? el('p', { class: 'aside' }, el('strong', {}, `${first} hätte gesagt: `), `„${m.quote}“`) : null,
+      m.load ? dose(m.load) : null,
+      el('section', {}, el('h3', {}, 'Warum?'), ...m.why.map((w) => el('p', {}, rich(w)))),
+      test ? el('p', { class: 'aside' }, el('strong', {}, 'So geht er: '), test.game.type === 'hold' && !test.game.direction ? null : rich(`${test.game.hint} `), solution(test)) : null,
+      el('div', { class: 'row end' }, button('Weiß ich jetzt, prüf mich', () => frage(i), 'primary')),
+    );
+  }
+  function dose({ value, range: [a, b], result }: NonNullable<Mistake['load']>): HTMLElement {
+    const text = { low: 'zu wenig', ok: 'passend', high: 'zu viel' }[result];
+    return el('div', { class: 'dose' }, el('p', {}, el('strong', {}, 'Deine Dosis: '), `${text}. Der grüne Bereich wäre richtig gewesen.`),
+      el('div', { class: 'dose-bar', 'aria-hidden': 'true' }, el('i', { style: `left:${a}%;width:${b - a}%` }), el('b', { style: `left:${value}%` })));
+  }
+  function frage(i: number): void {
+    const next = el('div', { class: 'row end' }, button('Erklärung noch mal lesen', () => besprechung(i)));
+    show(
+      el('p', { class: 'count' }, `Prüfungsfrage ${i + 1} von ${errors.length}`),
+      quiz(c.checks[errors[i].topic], (ok) => {
+        if (ok) sitzt++;
+        mark(game, c, errors[i].topic, ok);
+        const last = i === errors.length - 1;
+        next.replaceChildren(button(last ? `Was du von ${first} lernst` : 'Nächster Fehler', () => (last ? merksatz() : besprechung(i + 1)), 'primary'));
+      }),
+      next,
+    );
+  }
+  function merksatz(): void {
+    stage.overlay.replaceChildren();
+    jonas('froh', '', true);
+    const end = el('div', { class: 'row end' }, button('Zurück ins Studio', onDone));
+    show(
+      errors.length > 0 && el('p', { class: 'count' }, `${sitzt} von ${errors.length} Prüfungsfragen saßen sofort`),
+      el('h2', {}, `Das lernst du von ${first}`),
+      el('div', { class: 'note-card' }, el('h3', {}, c.takeaway.title), el('p', {}, rich(c.takeaway.text))),
+      el('ul', {}, ...c.lessons.map((l) => el('li', {}, rich(l)))),
+      el('p', {}, 'Der Merksatz steht jetzt in deinem Merkheft im Studio. Was noch nicht sitzt, kannst du dort weiter üben.'),
+      el('section', {}, el('h3', {}, 'Letzte Frage'), quiz(c.checks[BONUS], (ok) => {
+        mark(game, c, BONUS, ok);
+        end.replaceChildren(button('Zurück ins Studio', onDone, 'primary'));
+      })),
+      end,
     );
   }
 

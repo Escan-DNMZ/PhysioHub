@@ -4,6 +4,7 @@ import { reduced, type Game, type Scene } from '../game';
 import { drawBackground, drawBarbell, drawObject, drawRoomFront } from '../gfx/gym';
 import { drawBenchPresser, drawPerson, LOOKS, SPRITE_H, SPRITE_W, type Dir, type Pose } from '../gfx/people';
 import { button, el } from '../ui/dom';
+import { openMerkheft, openTopics } from '../ui/merkheft';
 import { MAP, ROOM, TILE, type Athlete } from '../world/map';
 import { findPath, type Point } from '../world/path';
 
@@ -73,10 +74,20 @@ export function runGym(host: HTMLElement, game: Game, onCase: () => void): Scene
   };
   const setting = (patch: Partial<Game['save']['settings']>) =>
     game.update({ ...game.save, settings: { ...game.save.settings, ...patch } });
+  const heft = button('', () => {
+    keys.clear();
+    openMerkheft(game, [knieVkb], heftLabel);
+  }, 'small');
+  function heftLabel(): void {
+    const n = openTopics(game, knieVkb).length;
+    heft.textContent = n ? `Merkheft (${n} offen)` : 'Merkheft';
+  }
+  heftLabel();
   const hud = el('header', { class: 'hud' },
     el('div', { class: 'brand' }, el('h1', {}, 'PhysioHub'), task),
     el('div', { class: 'row' },
       el('span', { class: 'taler' }, `${game.save.taler} Taler`),
+      heft,
       toggle('Ton', () => game.save.settings.sound, (v) => { setting({ sound: v }); setSound(v); }),
       toggle('Animation', () => !game.save.settings.reducedMotion, (v) => setting({ reducedMotion: !v })),
     ),

@@ -19,6 +19,7 @@ node scripts/single.mjs spiel.html   # alles in einer einzigen HTML-Datei
 - `src/cases/`: Fälle als reine Daten, geprüft durch `src/core/validate.ts`
 - `src/core/`: Spielregeln, Punkte, Spielstand
 - `src/gfx/`: alle Zeichnungen, Pixel für Pixel im Code
+- `src/core/review.ts`: findet die Fehler eines Durchlaufs und die passende Prüfungsfrage
 - `src/scenes/`: Studio, Fall, Tests
 - `src/ui/glossary.ts`: Fachwörter mit türkischer Erklärung
 - `docs/superpowers/`: Design und Plan

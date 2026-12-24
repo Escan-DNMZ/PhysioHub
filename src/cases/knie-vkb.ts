@@ -53,11 +53,11 @@ export const knieVkb: CaseDef = {
     { id: 'ziel', kind: 'neutral', mood: 'froh', label: 'Was möchtest du wieder können?', answer: 'Im Herbst ist unser Teamwettkampf. Box Jumps inklusive, leider.' },
   ],
   hypotheses: [
-    { id: 'vkb', label: 'Ruptur des vorderen Kreuzbands' },
-    { id: 'meniskus', label: 'Isolierte Innenmeniskusläsion' },
-    { id: 'patella', label: 'Patellaluxation' },
-    { id: 'fraktur', label: 'Tibiakopffraktur' },
-    { id: 'innenband', label: 'Isolierte Innenbandverletzung' },
+    { id: 'vkb', label: 'Ruptur des vorderen Kreuzbands', why: 'Für das vordere Kreuzband sprechen der Knick nach innen, der Knall, die schnelle Schwellung und das Wegsacken. Der weiche Anschlag im Lachman-Test stützt das.' },
+    { id: 'meniskus', label: 'Isolierte Innenmeniskusläsion', why: 'Gegen eine isolierte Meniskusläsion spricht: Das Knie blockiert nicht, es ist sehr schnell dick geworden und es sackt beim Drehen weg.' },
+    { id: 'patella', label: 'Patellaluxation', why: 'Eine Patellaluxation macht ein Knie auch schnell dick. Jonas berichtet aber nicht, dass die Kniescheibe herausgesprungen ist, und der Lachman-Test wäre damit nicht erklärt.' },
+    { id: 'fraktur', label: 'Tibiakopffraktur', why: 'Gegen eine Tibiakopffraktur spricht: Jonas kann vier Schritte gehen und kein Ottawa-Kriterium ist erfüllt. Damit ist sie wenig wahrscheinlich.' },
+    { id: 'innenband', label: 'Isolierte Innenbandverletzung', why: 'Der Knick nach innen belastet auch das Innenband. Allein erklärt es den prallen Erguss und den weichen Lachman-Anschlag aber nicht, und der Valgusstress ist unauffällig.' },
   ],
   correctHypothesis: 'vkb',
   maxTests: 4,
@@ -175,8 +175,150 @@ export const knieVkb: CaseDef = {
       graft: 'reif',
     },
   ],
+  takeaway: {
+    title: 'Vier Zeichen, ein Kreuzband',
+    text: 'Knieknick nach innen, Knall, schnelle Schwellung und Giving-way zusammen: Denk an das vordere Kreuzband, prüfe es mit dem Lachman-Test und schick zur Abklärung.',
+  },
+  testAdvice: 'Vier Tests waren möglich. Nutze sie für Begleitverletzungen: Der Erguss, das hintere Kreuzband und das Innenband gehören bei diesem Unfall dazu.',
+  checks: {
+    'q:belastung': {
+      question: 'Nach einem Sturz aufs Knie kann eine Patientin (34) weder direkt danach noch jetzt vier Schritte gehen. Was folgt daraus?',
+      options: [
+        { correct: false, label: 'Erst die Kreuzbandtests, dann entscheiden', feedback: 'Zuerst muss eine Fraktur ausgeschlossen werden. Provokationstests an einem möglichen Bruch lässt du sein.' },
+        { correct: true, label: 'Röntgen veranlassen lassen', feedback: 'Genau. Schon ein einziges Kriterium der Ottawa Knee Rules reicht dafür.' },
+        { correct: false, label: 'Zwei Tage kühlen und dann neu schauen', feedback: 'Damit würdest du eine mögliche Fraktur zwei Tage lang übersehen.' },
+      ],
+    },
+    'q:gefuehl': {
+      question: 'Nach einem schweren Knietrauma ist der Fuß blass und kalt, der Fußpuls kaum zu tasten. Was machst du?',
+      options: [
+        { correct: true, label: 'Rettungsdienst rufen', feedback: 'Richtig. Verdacht auf eine Gefäßverletzung, zum Beispiel nach einer Knieluxation. Hier zählt jede Minute.' },
+        { correct: false, label: 'Lachman-Test, um das Band zu prüfen', feedback: 'Das Band kann warten, die Durchblutung nicht.' },
+        { correct: false, label: 'Zeitnah einen MRT-Termin organisieren', feedback: 'Zu langsam. Ein Bein ohne ausreichende Durchblutung ist ein Notfall.' },
+      ],
+    },
+    'hyp': {
+      question: 'Nach einer Drehung in der Hocke ist ein Knie über Nacht leicht angeschwollen. Der mediale Gelenkspalt ist druckschmerzhaft und das Knie blockiert. Was passt am besten?',
+      options: [
+        { correct: false, label: 'Ruptur des vorderen Kreuzbands', feedback: 'Dafür fehlen Knall, schnelle Schwellung und Wegsacken.' },
+        { correct: false, label: 'Patellaluxation', feedback: 'Dabei springt die Kniescheibe heraus, meist nach außen. Druckschmerz am Gelenkspalt und Blockade passen besser zum Meniskus.' },
+        { correct: true, label: 'Innenmeniskusläsion', feedback: 'Ja. Verdrehen in Beugung, langsame Schwellung, Schmerz am Gelenkspalt und Blockade passen zusammen.' },
+      ],
+    },
+    'q:mechanismus': {
+      question: 'Welcher Unfallhergang passt am besten zu einer Ruptur des vorderen Kreuzbands?',
+      options: [
+        { correct: false, label: 'Sturz auf das gebeugte Knie, Stoß von vorn gegen das Schienbein', feedback: 'Das drückt die Tibia nach hinten und gefährdet eher das hintere Kreuzband.' },
+        { correct: true, label: 'Landung ohne Gegnerkontakt, das Knie knickt nach innen', feedback: 'Genau. Wenig Beugung, Knie nach innen, Fuß bleibt stehen.' },
+        { correct: false, label: 'Schmerz, der über Wochen beim Joggen zunimmt', feedback: 'Das klingt nach Überlastung. Eine Ruptur hat fast immer einen klaren Moment.' },
+      ],
+    },
+    'q:geraeusch': {
+      question: 'Jemand berichtet von einem Knall im Knie bei der Landung. Was machst du mit der Information?',
+      options: [
+        { correct: false, label: 'Damit steht die Ruptur fest', feedback: 'Der Knall ist ein Hinweis, kein Beweis. Erst mit den anderen Befunden wird ein Bild daraus.' },
+        { correct: false, label: 'Ignorieren, Gelenke knacken eben', feedback: 'Knacken im Alltag ohne Beschwerden ist meist harmlos. Ein Knall im Moment des Unfalls ist etwas anderes.' },
+        { correct: true, label: 'An eine Bandruptur denken und nach Schwellung und Stabilität fragen', feedback: 'So wird aus einem Hinweis eine Hypothese.' },
+      ],
+    },
+    'q:schwellung': {
+      question: 'Knie A ist eine Stunde nach dem Unfall prall. Knie B ist am nächsten Morgen leicht dick. Wo denkst du zuerst an Blut im Gelenk?',
+      options: [
+        { correct: true, label: 'Knie A', feedback: 'Ja. Schnelle, pralle Schwellung ist bis zum Beweis des Gegenteils verdächtig auf einen Hämarthros.' },
+        { correct: false, label: 'Knie B', feedback: 'Langsame Schwellung spricht eher für einen Reizerguss.' },
+        { correct: false, label: 'Bei beiden gleich', feedback: 'Die Zeit bis zur Schwellung ist gerade der Unterschied, nach dem du fragst.' },
+      ],
+    },
+    'q:giving': {
+      question: 'Welche Schilderung beschreibt ein Giving-way?',
+      options: [
+        { correct: false, label: 'Das Knie klemmt und lässt sich nicht mehr strecken', feedback: 'Das ist eine Blockade. Denk an den Meniskus oder einen freien Gelenkkörper.' },
+        { correct: true, label: 'Das Knie sackt beim Umdrehen plötzlich weg', feedback: 'Genau, ein Zeichen für Instabilität.' },
+        { correct: false, label: 'Beim Treppensteigen zieht es vorn am Knie', feedback: 'Das spricht eher für Beschwerden im Femoropatellargelenk.' },
+      ],
+    },
+    't:lachman': {
+      question: 'In welcher Ausgangsstellung machst du den Lachman-Test?',
+      options: [
+        { correct: false, label: 'Knie 90 Grad gebeugt, Fuß aufgestellt', feedback: 'Das ist die Stellung der vorderen Schublade.' },
+        { correct: false, label: 'Knie voll gestreckt', feedback: 'In voller Streckung ist das Knie verriegelt, die Translation lässt sich so nicht gut beurteilen.' },
+        { correct: true, label: 'Knie 20 bis 30 Grad gebeugt', feedback: 'Richtig. Eine Hand hält den Oberschenkel, die andere zieht den Tibiakopf nach ventral.' },
+      ],
+    },
+    't:ottawa': {
+      question: 'Welcher Befund ist ein Kriterium der Ottawa Knee Rules?',
+      options: [
+        { correct: false, label: 'Druckschmerz am medialen Gelenkspalt', feedback: 'Der lässt eher an den Meniskus denken.' },
+        { correct: true, label: 'Druckschmerz am Fibulaköpfchen', feedback: 'Ja. Dazu kommen: 55 Jahre oder älter, isolierter Druckschmerz an der Patella, keine 90 Grad Beugung, keine vier Schritte.' },
+        { correct: false, label: 'Sichtbarer Erguss', feedback: 'Ein Erguss gehört nicht zu den fünf Ottawa-Kriterien.' },
+      ],
+    },
+    't:lasegue': {
+      question: 'Bei wem hilft dir der Lasègue-Test weiter?',
+      options: [
+        { correct: true, label: 'Bei Rückenschmerzen, die bis unter das Knie ausstrahlen', feedback: 'Genau. Der Test reizt die Nervenwurzeln L5 und S1.' },
+        { correct: false, label: 'Bei einem dicken Knie nach einem Sprung', feedback: 'Da fehlt jeder Hinweis auf eine Nervenwurzel.' },
+        { correct: false, label: 'Bei Schmerzen hinter der Kniescheibe', feedback: 'Dafür ist er nicht gemacht. Er prüft Nervenwurzeln, nicht das Knie.' },
+      ],
+    },
+    't:zohlen': {
+      question: 'Das Zohlen-Zeichen ist bei einem frisch verletzten, dicken Knie schmerzhaft. Was sagt dir das?',
+      options: [
+        { correct: false, label: 'Das Kreuzband ist gerissen', feedback: 'Über die Kreuzbänder sagt der Test nichts aus.' },
+        { correct: false, label: 'Die Patella war luxiert', feedback: 'Das lässt sich daraus nicht ableiten.' },
+        { correct: true, label: 'Kaum etwas, der Test ist unspezifisch', feedback: 'Richtig. Er ist auch bei vielen gesunden Knien unangenehm.' },
+      ],
+    },
+    'auswahl': {
+      question: 'Einem gereizten Knie kannst du nur wenige Tests zumuten. Wonach wählst du aus?',
+      options: [
+        { correct: true, label: 'Danach, was meine Hypothese stützen oder widerlegen kann', feedback: 'Genau. Jeder Test braucht eine Frage, die er beantwortet.' },
+        { correct: false, label: 'Ich mache alle, die ich kenne', feedback: 'Das reizt das Knie und liefert Befunde, die du nicht einordnen kannst.' },
+        { correct: false, label: 'Ich nehme die, die am wenigsten wehtun', feedback: 'Schonend ist gut, aber der Test muss dir auch etwas sagen.' },
+      ],
+    },
+    'dec': {
+      question: 'Eine Handballerin kommt mit instabilem Knie und großem Erguss. Sie kann gehen, der Fuß ist warm, das Gefühl ist normal. Welcher Weg passt?',
+      options: [
+        { correct: false, label: 'Rettungsdienst rufen', feedback: 'Durchblutung und Gefühl sind in Ordnung. Akut bedroht ist nichts.' },
+        { correct: false, label: 'Mit Kräftigung beginnen und abwarten', feedback: 'Erst muss klar sein, was verletzt ist. Sonst belastest du ein instabiles Knie.' },
+        { correct: true, label: 'Zeitnah ärztlich abklären lassen', feedback: 'Ja. Dringend, aber kein Notfall. Bis dahin entlasten und Drehbewegungen meiden.' },
+      ],
+    },
+    'p:0': {
+      question: 'Was hat in den ersten Wochen nach einer VKB-Plastik Vorrang?',
+      options: [
+        { correct: false, label: 'Sprungkraft erhalten', feedback: 'Springen kommt erst viele Monate später.' },
+        { correct: true, label: 'Volle Streckung und ein Quadrizeps, der wieder anspringt', feedback: 'Genau. Beides entscheidet mit darüber, wie gut das Gehen wieder klappt.' },
+        { correct: false, label: 'Das Knie ruhigstellen', feedback: 'Ruhigstellen fördert Streckdefizit und Muskelabbau.' },
+      ],
+    },
+    'p:1': {
+      question: 'Warum ist die Zeit um die achte Woche heikel, obwohl sich das Knie gut anfühlt?',
+      options: [
+        { correct: true, label: 'Das Transplantat wird umgebaut und ist vermutlich besonders schwach', feedback: 'Richtig. Gefühl und Belastbarkeit passen in dieser Zeit nicht zusammen.' },
+        { correct: false, label: 'Der Quadrizeps ist dann zu stark für das Band', feedback: 'Der Quadrizeps ist in dieser Phase meist noch deutlich schwächer als auf der anderen Seite.' },
+        { correct: false, label: 'Sie ist nicht heikel, wer keine Schmerzen hat, darf springen', feedback: 'Schmerzfreiheit sagt nichts über die Festigkeit des Transplantats.' },
+      ],
+    },
+    'p:2': {
+      question: 'Zehn Monate nach der OP: keine Schmerzen, aber die Kraft liegt im Seitenvergleich bei 78 Prozent (LSI). Darf die Fußballerin in den Wettkampf?',
+      options: [
+        { correct: false, label: 'Ja, zehn Monate sind genug', feedback: 'Zeit allein reicht nicht.' },
+        { correct: false, label: 'Ja, sie hat keine Schmerzen', feedback: 'Schmerzfreiheit ersetzt weder Kraft noch Kontrolle.' },
+        { correct: true, label: 'Noch nicht, weiter aufbauen und neu testen', feedback: 'Genau. Ziel sind über 90 Prozent, bei Sport mit Drehungen und Kontakt besser 100, dazu saubere Landungen.' },
+      ],
+    },
+    'bonus': {
+      question: 'Beim Skifahren verdreht sich jemand das Knie: Knall, nach einer Stunde dick, beim Umdrehen sackt es weg. Red Flags sind geklärt. Welcher Test hilft jetzt am meisten?',
+      options: [
+        { correct: false, label: 'Zohlen-Zeichen', feedback: 'Der Test zielt auf das Femoropatellargelenk und ist unspezifisch.' },
+        { correct: true, label: 'Lachman-Test', feedback: 'Ja. Gleiche Puzzleteile, anderer Sport, gleiche Hypothese.' },
+        { correct: false, label: 'Lasègue-Test', feedback: 'Der prüft Nervenwurzeln. Dafür gibt es hier keinen Hinweis.' },
+      ],
+    },
+  },
   lessons: [
-    'Knieknick nach innen, Knall, schnelle Schwellung und Giving-way zusammen: Denk an das vordere Kreuzband.',
     'Ein komplett gerissenes Kreuzband darfst du dir nicht wie eine Hautwunde vorstellen, die einfach zuwächst. Bei Jonas ersetzt eine Sehne das Band und wird über viele Monate umgebaut.',
     'Nicht jede VKB-Ruptur wird operiert. Auch ein konservativer Weg mit gezieltem Training ist möglich, je nach Stabilität, Begleitverletzungen und Zielen.',
     'Normalerweise behandelst du auf ärztliche Verordnung. Im Spiel hast du eine sektorale Heilpraktikererlaubnis (Physiotherapie) und darfst Leute aus dem Studio direkt ansehen.',

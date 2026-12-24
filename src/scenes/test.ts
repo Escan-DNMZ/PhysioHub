@@ -27,6 +27,19 @@ export function solution(t: TestDef): string {
   return g.direction ? `Griff: ${grips}. Bewegung im Bild ${DIRECTION[g.direction]}.` : `Abtasten: ${grips}.`;
 }
 
+/** Der richtig ausgeführte Test als Dauerschleife, für die Besprechung. */
+export function showTest(stage: Stage, t: TestDef, still: () => boolean): void {
+  const g = t.game;
+  stage.show((p, time) => {
+    const k = still() ? 1 : (1 - Math.cos(time * 2)) / 2;
+    if (g.type === 'watch') return drawLeg(p, { pose: g.motion, angle: (g.reactsAt ?? g.range) * k, hands: ['fuss'] });
+    const st: LegState = { pose: g.pose, hands: g.correct };
+    if (g.correct.includes('patella') && g.direction === 'down') st.patella = g.give * k;
+    else if (g.direction) st.shift = (g.direction === 'left' ? -1 : 1) * g.give * k;
+    drawLeg(p, st);
+  });
+}
+
 /**
  * Ein Handgriff auf der Bühne. onResult bekommt, ob er sauber war.
  * Gibt eine Funktion zurück, die alle Zeiger-Ereignisse löst.

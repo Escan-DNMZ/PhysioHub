@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { defaults, loadSave, recordResult, writeSave } from '../src/core/save';
+import { defaults, loadSave, recordResult, setOpen, solved, writeSave } from '../src/core/save';
 
 const mem = (init?: string) => {
   let v: string | null = init ?? null;
@@ -27,4 +27,22 @@ it('records best, last, attempts and Taler', () => {
   s = recordResult(s, 'a', 40);
   expect(s.results.a).toEqual({ best: 85, last: 40, attempts: 2 });
   expect(s.taler).toBe(25);
+});
+it('a save from before the Merkheft keeps Taler and results', () => {
+  const old = { version: 1, taler: 45, results: { 'knie-vkb': { best: 71, last: 71, attempts: 1 } }, settings: { reducedMotion: false, sound: true } };
+  expect(loadSave(mem(JSON.stringify(old)))).toEqual({ save: { ...old, open: {} }, damaged: false });
+});
+it('a broken Merkheft does not cost the rest of the save', () => {
+  const bad = { ...recordResult(defaults(), 'a', 85), open: { a: [1, 'hyp'], b: 'x' } };
+  const { save, damaged } = loadSave(mem(JSON.stringify(bad)));
+  expect(damaged).toBe(false);
+  expect(save.taler).toBe(20);
+  expect(save.open).toEqual({ a: ['hyp'] });
+});
+it('open topics are replaced by the newest run and leave when solved', () => {
+  let s = setOpen(defaults(), 'a', ['hyp', 'dec']);
+  s = setOpen(s, 'a', ['hyp', 'p:0']);
+  expect(s.open.a).toEqual(['hyp', 'p:0']);
+  expect(solved(s, 'a', 'hyp').open.a).toEqual(['p:0']);
+  expect(solved(s, 'b', 'hyp').open).toEqual({ a: ['hyp', 'p:0'], b: [] });
 });

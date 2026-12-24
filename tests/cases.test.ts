@@ -9,6 +9,7 @@ it('reports problems instead of throwing', () => {
   expect(validateCase({ ...knieVkb, sources: [] }).join()).toMatch(/Quellen/);
   expect(validateCase({ ...knieVkb, questions: knieVkb.questions.slice(1) }).join()).toMatch(/12/);
   expect(validateCase({ ...knieVkb, correctHypothesis: 'x' }).join()).toMatch(/Hypothese/);
+  expect(validateCase({ ...knieVkb, checks: {} }).join()).toMatch(/Testfrage/);
   expect(validateCase({ ...knieVkb, maxQuestions: 3 }).join()).toMatch(/passen/);
 });
 it('the load slider never starts inside a correct range', () => {

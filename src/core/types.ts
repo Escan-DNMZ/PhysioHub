@@ -14,6 +14,14 @@ export interface Question {
 export interface Hypothesis {
   id: string;
   label: string;
+  /** Was in diesem Fall dafür oder dagegen spricht. */
+  why: string;
+}
+
+/** Kurze Prüfungsfrage zu einem Lernthema, siehe review.ts. */
+export interface Check {
+  question: string;
+  options: { label: string; correct: boolean; feedback: string }[];
 }
 
 export type GripId = 'femur' | 'tibia' | 'patella' | 'fuss' | 'wade' | 'fibula' | 'aussen' | 'innen';
@@ -94,6 +102,10 @@ export interface CaseDef {
   decisionFeedback: Record<Decision, string>;
   report: string;
   phases: Phase[];
+  /** Der eine Merksatz, den man von diesem Patienten mitnimmt. */
+  takeaway: { title: string; text: string };
+  testAdvice: string;
+  checks: Record<string, Check>;
   lessons: string[];
   sources: Source[];
 }

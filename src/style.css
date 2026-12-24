@@ -115,6 +115,27 @@ input[type='range']::-webkit-slider-thumb { appearance: none; width: 26px; heigh
 input[type='range']::-moz-range-thumb { width: 20px; height: 34px; border-radius: 0; background: var(--tape); border: 3px solid var(--ink); }
 .scale { display: flex; justify-content: space-between; margin-top: -.9rem; font-size: .9rem; }
 .term { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-decoration: underline dotted 2px var(--tape); text-underline-offset: 3px; cursor: help; }
+.count { font: 400 1.25rem/1 var(--pixel); color: var(--tape-dark); }
+.versus { margin: 0; display: grid; border: 3px solid var(--ink); }
+.versus > div { display: grid; grid-template-columns: 4.6rem 1fr; background: var(--white); }
+.versus dt { font: 400 1.3rem/1.2 var(--pixel); background: var(--tape); color: var(--white); padding: .5rem .6rem; }
+.versus .better dt { background: var(--good); }
+.versus .better { border-top: 3px solid var(--ink); font-weight: 700; }
+.versus dd { margin: 0; padding: .5rem .7rem; }
+.dose { display: grid; gap: .5rem; }
+.dose-bar { position: relative; height: 22px; background: var(--white); border: 3px solid var(--ink); }
+.dose-bar i { position: absolute; top: 0; bottom: 0; background: var(--good); }
+.dose-bar b { position: absolute; top: -8px; bottom: -8px; width: 8px; margin-left: -4px; background: var(--tape); outline: 2px solid var(--ink); }
+.quiz { display: grid; gap: .9rem; }
+.question { font-size: 1.12rem; font-weight: 700; }
+.btn.right, .btn.right:disabled { background: var(--good); color: var(--white); }
+.btn.wrong:disabled { text-decoration: line-through; }
+.note-card { background: var(--white); border: 3px solid var(--ink); border-top: 12px solid var(--sun); padding: .8rem .9rem; display: grid; gap: .6rem; }
+.note-card h3 { color: var(--tape-dark); }
+.who { font-size: .95rem; }
+.heft { max-width: 34rem; max-height: calc(100dvh - 2rem); overflow-y: auto; }
+.heft:focus { outline: none; }
+.heft ul { padding-left: 1.1rem; display: grid; gap: .5rem; }
 .result { display: flex; align-items: center; gap: 1rem; }
 .total { font: 400 5rem/.8 var(--pixel); color: var(--tape-dark); }
 .bars { display: grid; grid-template-columns: auto 1fr; gap: .3rem .8rem; margin: 0; }

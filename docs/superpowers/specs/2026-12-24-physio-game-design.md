@@ -49,6 +49,7 @@ Durum: kullanıcı onayladı (2026-12-24). **[K]** = kullanıcının kararı, **
    - Cauda equina kaçırılırsa hasta kötüleşir, Kollegin Rettungsdienst çağırır, vaka geçilmez.
 6. **Behandlung:** faza göre müdahale ve yük seçimi, sonra zaman atlaması (`▶▶ TAGE`, `▶▶ WOCHEN`, `▶▶ MONATE`). Yük fazla olursa irritasyon, az olursa yavaş uyum görünür. Oyuncu düzeltebilir.
 7. **Auswertung:** neyi iyi yaptın, neyi atladın, neden önemliydi, kaynak.
+   **Fehlerbesprechung:** her hata tek ekranda (sen, doğrusu, neden, resim), ardından bir sınav sorusu. Her hasta bir Merksatz bırakır. İlk denemede bilinmeyen konular Merkheft'te açık kalır.
 
 ### 4.3 El becerisi oyunları
 İki ortak mekanik bütün testleri karşılar:

@@ -197,11 +197,16 @@ async function perfect(size) {
   await click('Bericht der Orthopädie lesen');
   await click('Rehabilitation starten');
   assert.equal(await rehab(t, false), 100);
+  // Auch ohne Fehler gibt es einen Merksatz und eine Frage.
+  await click('Was du von Jonas lernst');
   await p.locator('.panel .term').first().click();
   await shot('15-glossar');
   await click('Verstanden');
+  await click('Lachman-Test');
+  await shot('15b-merksatz');
   await click('Zurück ins Studio');
   assert.match(await p.locator('.taler').textContent(), /^20 Taler/);
+  assert.equal(await btn(/^Merkheft/).textContent(), 'Merkheft');
   await p.waitForTimeout(300);
   await shot('16-danach');
   await p.reload();
@@ -210,9 +215,27 @@ async function perfect(size) {
   await t.ctx.close();
 }
 
-async function sloppy() {
-  const t = await start('desk');
-  const { p, click } = t;
+const ANSWERS = [/^Rettungsdienst rufen/, /^Innenmeniskusläsion/, /^Knie 20 bis 30/, /^Druckschmerz am Fibula/, /^Bei Rückenschmerzen/, /^Zeitnah ärztlich/, /^Das Transplantat wird/];
+/** Geht jede Besprechung durch; die erste Frage wird zuerst falsch beantwortet. */
+async function fehler(t) {
+  const { p, click, shot } = t;
+  await click('Fehler besprechen');
+  for (let i = 0; i < ANSWERS.length; i++) {
+    await p.getByText(`Fehler ${i + 1} von ${ANSWERS.length}`).waitFor();
+    await p.waitForTimeout(200);
+    await shot(`18-fehler-${i}`);
+    await click('Weiß ich jetzt, prüf mich');
+    if (i === 0) await click(/^Lachman-Test, um/);
+    await click(ANSWERS[i]);
+    if (i === 0) await shot('18-frage');
+    await click(i === ANSWERS.length - 1 ? 'Was du von Jonas lernst' : 'Nächster Fehler');
+  }
+  await p.getByText('6 von 7 Prüfungsfragen saßen sofort').waitFor();
+}
+
+async function sloppy(size) {
+  const t = await start(size);
+  const { p, click, btn } = t;
   await enter(t);
   // Abbrechen: nichts wird gutgeschrieben, danach beginnt der Fall neu.
   await click(/Wie genau/);
@@ -250,10 +273,22 @@ async function sloppy() {
   const total = await rehab(t, true);
   assert.equal(total, 25 + 10 + 0 + 0 + 6);
   const review = await p.locator('.panel').textContent();
-  for (const r of [/höchstens 79/, /Erste Entscheidung/, /Deine Hypothese war/, /Achte Woche/, /Das lief gut/]) assert.match(review, r);
+  for (const r of [/höchstens 79/, /taub, kalt/, /Die Hypothese/, /Lachman/, /Lasègue/, /Die Entscheidung/, /Achte Woche/, /Das lief gut/]) assert.match(review, r);
+  await fehler(t);
   await click('Zurück ins Studio');
   assert.match(await p.locator('.taler').textContent(), /^5 Taler/);
   assert.equal((await state(p)).patient, 'wartet');
+  // Was nicht beim ersten Mal saß, bleibt offen, auch nach dem Neuladen, bis es sitzt.
+  await p.reload();
+  assert.equal(await btn(/^Merkheft/).textContent(), 'Merkheft (1 offen)');
+  await click(/^Merkheft/);
+  await t.shot('17-merkheft');
+  await click('Ist der Fuß taub, kalt oder blass?');
+  await click('Rettungsdienst rufen');
+  await click('Zurück zum Heft');
+  await p.getByText('Nichts mehr offen').waitFor();
+  await click('Zuklappen');
+  assert.equal(await btn(/^Merkheft/).textContent(), 'Merkheft');
   assert.deepEqual(t.errors, []);
   await t.ctx.close();
 }
@@ -314,7 +349,7 @@ async function storage() {
   await b.ctx.close();
 }
 
-const runs = { 'perfect desk': () => perfect('desk'), 'perfect phone': () => perfect('phone'), sloppy, storage, ...Object.fromEntries(['land', 'small', 'phone', 'desk'].map((s) => [`clumsy ${s}`, () => clumsy(s)])) };
+const runs = { 'perfect desk': () => perfect('desk'), 'perfect phone': () => perfect('phone'), 'sloppy desk': () => sloppy('desk'), 'sloppy phone': () => sloppy('phone'), storage, ...Object.fromEntries(['land', 'small', 'phone', 'desk'].map((s) => [`clumsy ${s}`, () => clumsy(s)])) };
 const results = await Promise.allSettled(Object.values(runs).map((f) => f()));
 let bad = 0;
 results.forEach((r, i) => {
