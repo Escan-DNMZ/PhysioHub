@@ -5,7 +5,7 @@ import './style.css';
 import { setSound } from './audio';
 import { loadSave, writeSave } from './core/save';
 import type { Game, Scene } from './game';
-import { knieVkb } from './cases/knie-vkb';
+import type { Case } from './cases';
 import { runCase } from './scenes/case';
 import { ask } from './ui/dom';
 import { runGym } from './scenes/gym';
@@ -29,9 +29,9 @@ function gym(): void {
   scene?.stop();
   scene = runGym(app, game, fall);
 }
-function fall(): void {
+function fall(c: Case): void {
   scene?.stop();
-  scene = runCase(app, knieVkb, game, gym);
+  scene = runCase(app, c.def, c.play, game, gym);
 }
 
 // Doppeltipps: Nach einem Klick rutscht oft schon der nächste Bildschirm unter den Finger.

@@ -5,6 +5,7 @@ export const knieVkb: CaseDef = {
   title: 'Knie nach dem Box Jump',
   reviewed: false,
   patient: { name: 'Jonas Keller', age: 27, job: 'Elektriker' },
+  part: ['Das Knie', 'dem Knie'],
   opening:
     'Gestern beim Box Jump bin ich blöd gelandet. Seitdem ist mein rechtes Knie dick. Ich wollte eigentlich nur kurz fragen, ob ich heute Oberkörper machen kann.',
   maxQuestions: 7,
@@ -123,8 +124,13 @@ export const knieVkb: CaseDef = {
     behandeln: 'Moment, nicht direkt losbehandeln. Das Knie ist instabil und geschwollen. Bei Verdacht auf Bandruptur schicken wir ihn erst zur Orthopädie.',
     notfall: 'Der Rettungsdienst ist hier nicht nötig. Frag bei jedem frisch verletzten Knie nach Belastbarkeit, Gefühl und Durchblutung, dann kannst du das sicher einschätzen.',
   },
-  report:
-    'MRT: Vorderes Kreuzband komplett gerissen, Menisken und Seitenbänder intakt. Jonas will wieder springen und hat sich mit der Orthopädin für eine VKB-Plastik mit Semitendinosussehne entschieden. Er kommt mit Verordnung zu dir zurück.',
+  plea: 'Und? Kann ich jetzt trainieren?',
+  correction: 'Zur Orthopädie schicken',
+  report: {
+    button: 'Bericht der Orthopädie lesen',
+    title: 'Post aus der Orthopädie',
+    text: 'MRT: Vorderes Kreuzband komplett gerissen, Menisken und Seitenbänder intakt. Jonas will wieder springen und hat sich mit der Orthopädin für eine VKB-Plastik mit Semitendinosussehne entschieden. Er kommt mit Verordnung zu dir zurück.',
+  },
   phases: [
     {
       title: 'Erste Woche nach der OP',
@@ -140,7 +146,7 @@ export const knieVkb: CaseDef = {
       ok: 'Passt. Das Gangbild ist sauber, kein Schmerz, der Erguss wird nicht mehr.',
       high: 'Zu viel. Das Knie wird warm und dicker. Geh mit der Belastung runter.',
       outcome: 'Die volle Streckung ist da und der Erguss geht zurück. Im Transplantat sprossen Gefäße ein.',
-      graft: 'gefaesse',
+      tissue: 'gefaesse',
     },
     {
       title: 'Achte Woche',
@@ -156,7 +162,7 @@ export const knieVkb: CaseDef = {
       ok: 'Passt. Das Knie bleibt am nächsten Tag ruhig, kein neuer Erguss.',
       high: 'Zu viel. Am nächsten Tag ist das Knie dick und schmerzt. Last reduzieren.',
       outcome: 'Der Quadrizeps wird kräftiger. Die Kollagenfasern im Transplantat richten sich nach und nach aus.',
-      graft: 'umbau',
+      tissue: 'umbau',
     },
     {
       title: 'Neunter Monat',
@@ -172,7 +178,7 @@ export const knieVkb: CaseDef = {
       ok: 'Passt. Landungen leise, Knie über dem Fuß, am nächsten Tag keine Reaktion.',
       high: 'Zu viel auf einmal. Die Landungen werden unsauber und das Knie reagiert.',
       outcome: 'Kraft und Sprungtests liegen über 90 Prozent, die Landung ist sauber. Jonas steigt schrittweise wieder ein.',
-      graft: 'reif',
+      tissue: 'reif',
     },
   ],
   takeaway: {

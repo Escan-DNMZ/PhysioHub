@@ -1,5 +1,5 @@
 import type { Mood } from '../core/types';
-import { BLUE, BONE, DERMIS, GREY, INK, LEAF, PAPER, RED, SCRUB, SKIN, STEEL, TEAL, WHITE, WOOD } from './palette';
+import { BLUE, BONE, DERMIS, GREY, INK, LEAF, PAPER, RED, SCRUB, SKIN, STEEL, TEAL, WHITE, WOOD, YELLOW } from './palette';
 import { hash, noise, Pix, ramp, type Ramp } from './pix';
 
 export const STAGE_W = 320;
@@ -55,19 +55,22 @@ export function drawRoom(p: Pix): void {
   p.data.set(room.data);
 }
 
-interface Face {
+export interface Face {
   skin: Ramp;
   hair: Ramp;
   long?: boolean;
   stubble?: boolean;
+  beard?: boolean;
 }
 const JONAS: Face = { skin: SKIN[0], hair: JONAS_HAIR, stubble: true };
 const LENA: Face = { skin: SKIN[0], hair: LENA_HAIR, long: true };
 
+export const KEREM: Face = { skin: SKIN[2], hair: JONAS_HAIR, beard: true };
+
 const LIP = DERMIS[0];
 
-/** Kopf mit Stimmung. r ist der halbe Gesichtsdurchmesser (um 20). */
-function head(p: Pix, cx: number, cy: number, f: Face, mood: Mood, t: number, talking: boolean): void {
+/** Kopf mit Stimmung, etwa 40 Bildpunkte breit. */
+export function head(p: Pix, cx: number, cy: number, f: Face, mood: Mood, t: number, talking: boolean): void {
   const blink = t % 3.7 > 3.55 || mood === 'schmerz';
   if (f.long) {
     p.ellipse(cx, cy + 6, 25, 32, f.hair, -0.2);
@@ -84,6 +87,13 @@ function head(p: Pix, cx: number, cy: number, f: Face, mood: Mood, t: number, ta
       for (let x = cx - 16; x <= cx + 16; x++) {
         const d = Math.hypot((x - cx) / 16, (y - cy - 6) / 18);
         if (d > 0.62 && d < 1 && (x + y) % 2 === 0) p.set(x, y, f.skin[1]);
+      }
+  if (f.beard)
+    for (let y = cy + 6; y < cy + 26; y++)
+      for (let x = cx - 18; x <= cx + 18; x++) {
+        const d = Math.hypot((x - cx) / 17, (y - cy - 4) / 20);
+        const lip = Math.abs(x - cx) < 7 && y > cy + 11 && y < cy + 19;
+        if (d > 0.72 - (y > cy + 17 ? 0.2 : 0) && d < 1.02 && !lip) p.set(x, y, p.tone(x, y, 0.45 - (x - cx) / 70, f.hair));
       }
   // Haare
   if (f.long) {
@@ -137,12 +147,7 @@ function head(p: Pix, cx: number, cy: number, f: Face, mood: Mood, t: number, ta
   }
 }
 
-/** Jonas sitzt auf der Liege. Sein rechtes Knie (links im Bild) ist dick. */
-export function drawJonas(p: Pix, mood: Mood, t: number, talking: boolean, healed = false): void {
-  drawRoom(p);
-  const cx = 168;
-  const breathe = Math.round(Math.sin(t * 1.8));
-  // Liege
+function couch(p: Pix): void {
   p.rect(66, 128, 206, 4, INK);
   p.rect(66, 129, 206, 18, (x, y) => p.tone(x, y, y < 134 ? 0.85 : 0.45, SCRUB, 0.5));
   p.rect(66, 147, 206, 2, INK);
@@ -152,6 +157,14 @@ export function drawJonas(p: Pix, mood: Mood, t: number, talking: boolean, heale
     p.rect(x + 5, 149, 2, 39, STEEL[1]);
   }
   p.rect(66, 186, 206, 4, STEEL[1]);
+}
+
+/** Jonas sitzt auf der Liege. Sein rechtes Knie (links im Bild) ist dick. */
+export function drawJonas(p: Pix, mood: Mood, t: number, talking: boolean, healed = false): void {
+  drawRoom(p);
+  const cx = 168;
+  const breathe = Math.round(Math.sin(t * 1.8));
+  couch(p);
   // Unterschenkel, Füße
   const leg = (s: number, swollen: boolean) => {
     const x = cx + s * 17;
@@ -190,6 +203,50 @@ export function drawJonas(p: Pix, mood: Mood, t: number, talking: boolean, heale
   head(p, cx, 48 + breathe, JONAS, mood, t, talking);
 }
 
+/** Kerem sitzt auf der Liege und hält sich die rechte Schulter (links im Bild). */
+export function drawKerem(p: Pix, mood: Mood, t: number, talking: boolean, healed = false): void {
+  drawRoom(p);
+  const cx = 168;
+  const b = Math.round(Math.sin(t * 1.8));
+  const skin = KEREM.skin;
+  couch(p);
+  for (const s of [1, -1]) {
+    const x = cx + s * 17;
+    p.capsule(x, 144, 11, x + s * 2, 180, 8.5, PAPER, s > 0 ? -0.2 : -0.1);
+    p.capsule(x + s * 2, 191, 7, x + s * 5, 196, 8, WOOD);
+    p.capsule(cx + s * 11, 128, 14, x, 143, 13, PAPER, s > 0 ? -0.15 : -0.05);
+    for (let i = 0; i < 7; i++) p.rect(x - 8 + hash(i, s + 2) * 14, 136 + hash(i, s + 5) * 38, 2, 2, [BLUE[3], YELLOW[3], RED[3]][i % 3]);
+  }
+  p.capsule(cx - 19, 84 + b, 13, cx - 13, 122, 13, BLUE);
+  p.capsule(cx + 19, 84 + b, 13, cx + 13, 122, 13, BLUE);
+  p.capsule(cx, 88 + b, 21, cx, 120, 19, BLUE, 0.04);
+  p.ellipse(cx, 72 + b, 13, 7, BLUE, -0.25);
+  if (healed) {
+    // Rechter Arm hoch, ganz ohne Ausweichen
+    p.capsule(cx - 34, 62 + b, 7.5, cx - 38, 40 + b, 6, skin);
+    p.capsule(cx - 38, 40 + b, 6, cx - 36, 18 + b, 5, skin);
+    p.ellipse(cx - 36, 12 + b, 6, 6.5, skin, 0.12);
+    p.capsule(cx - 29, 84 + b, 10, cx - 34, 64 + b, 8.5, BLUE);
+  } else {
+    p.capsule(cx - 37, 106, 6.5, cx - 34, 128, 5, skin, 0.05);
+    p.ellipse(cx - 32, 130, 6.5, 4.5, skin, 0.1);
+    p.capsule(cx - 30, 86 + b, 10, cx - 37, 104, 8, BLUE);
+  }
+  const hold = !healed && (mood === 'schmerz' || mood === 'sorge');
+  if (hold) {
+    p.capsule(cx + 38, 108, 7, cx - 6, 100 + b, 5.5, skin, 0.05);
+    p.capsule(cx - 6, 100 + b, 5.5, cx - 26, 88 + b, 5, skin, 0.08);
+    p.ellipse(cx - 31, 85 + b, 6.5, 5, skin, 0.18);
+    for (let i = 0; i < 4; i++) p.rect(cx - 37 + i * 3, 82 + i + b, 1, 5, skin[1]);
+  } else {
+    p.capsule(cx + 37, 108, 6.5, cx + 41, 128, 5, skin, -0.05);
+    p.ellipse(cx + 42, 130, 6.5, 4.5, skin);
+  }
+  p.capsule(cx + 30, 86 + b, 10, cx + 37, 106, 8, BLUE, -0.05);
+  for (let i = 0; i < 9; i++) p.rect(cx - 20 + hash(i, 41) * 40, 84 + hash(i, 42) * 34, 2, 1 + (i % 2), i % 3 ? PAPER[4] : YELLOW[3]);
+  head(p, cx, 48 + b, KEREM, mood, t, talking);
+}
+
 /** Kollegin Lena steht im Türrahmen. */
 export function drawLena(p: Pix, mood: Mood, t: number, talking: boolean): void {
   drawRoom(p);
@@ -211,7 +268,7 @@ export function drawLena(p: Pix, mood: Mood, t: number, talking: boolean): void 
   p.capsule(cx + 46, 178, 7, cx + 20, 182, 5, SKIN[0]);
 }
 
-/** Kleines Gesicht in der Ecke, damit man die Reaktion beim Testen sieht. */
+/** Jonas klein in der Ecke, damit man die Reaktion beim Testen sieht. */
 export function drawFaceInset(p: Pix, mood: Mood, t: number): void {
   const f = new Pix(60, 60);
   f.rect(0, 0, 60, 60, SCRUB[1]);

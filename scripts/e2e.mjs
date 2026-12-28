@@ -12,8 +12,11 @@ const load = () => {
   }
 };
 const { chromium } = load();
-const server = await preview({ preview: { port: 5197, strictPort: true }, logLevel: 'error' });
-const url = 'http://localhost:5197/';
+// Optional: nur Läufe, deren Name das Wort enthält, etwa "npm run e2e -- shoulder".
+const only = process.argv[2] ?? '';
+const PORT = 5197 + (only.length ? 1 + (only.charCodeAt(0) % 50) : 0);
+const server = await preview({ preview: { port: PORT, strictPort: true }, logLevel: 'error' });
+const url = `http://localhost:${PORT}/`;
 const browser = await chromium.launch();
 mkdirSync('shots', { recursive: true });
 
@@ -55,6 +58,8 @@ const state = async (p) => {
   const [x, y, patient, cx, cy, scale] = (await p.locator('canvas.world[data-state]').getAttribute('data-state')).split(',');
   return { x: +x, y: +y, patient, cx: +cx, cy: +cy, scale: +scale };
 };
+/** Wartet, bis das nächste Bild den Zustand zeigt. */
+const patients = (p, want) => p.locator(`canvas.world[data-state*=",${want},"]`).waitFor();
 /** Tippt auf eine Stelle der Welt, notfalls in Etappen, wenn sie nicht im Bild ist. */
 async function tapWorld(p, wx, wy) {
   const s = await state(p);
@@ -75,11 +80,18 @@ async function walkTo(p, wx, wy, promptText) {
   }
   throw new Error(`never reached "${promptText}" ${JSON.stringify(await state(p))}`);
 }
-async function enter(t, again = false) {
+const SPOT = { Jonas: [15, 11], Kerem: [10, 6] };
+async function meet(t, name) {
+  const { p, btn, click } = t;
+  const [x, y] = SPOT[name];
+  await walkTo(p, x * 16 + 8, y * 16 + 8, `Mit ${name} reden`);
+  if (await btn(`Mit ${name} reden`).isVisible()) await click(`Mit ${name} reden`);
+  await p.locator('.talk strong', { hasText: name }).waitFor();
+}
+async function enter(t, again = false, name = 'Jonas') {
   const { p, btn, click, shot } = t;
-  await walkTo(p, 15 * 16 + 8, 11 * 16 + 8, 'Mit Jonas reden');
-  if (await btn('Mit Jonas reden').isVisible()) await click('Mit Jonas reden');
-  await shot('02-gespraech');
+  await meet(t, name);
+  await shot(`02-gespraech-${name}`);
   await click(again ? 'Fall wiederholen' : 'Komm mit in meinen Raum');
   // Vor die Liege laufen und den Knopf benutzen; ein Tipp auf die Liege startet den Fall sofort.
   await walkTo(p, 25 * 16 + 8, 7 * 16 + 8, 'Fall starten');
@@ -95,24 +107,24 @@ async function drag(p, dx, dy) {
   await p.mouse.move(x + dx * 0.5, y + dy * 0.5, { steps: 4 });
   await p.mouse.move(x + dx, y + dy, { steps: 4 });
 }
-const RIGHT = [/Volle Streckung/, /Beinpresse/, /Erst testen/];
-const LOADS = [28, 52, 80];
+const KNEE = { right: [/Volle Streckung/, /Beinpresse/, /Erst testen/], loads: [28, 52, 80], wrong: /Box Jumps anfangen/ };
+const SHOULDER = { right: [/^Erklären, Bankdrücken/, /^Übungen steigern/, /^Belastbarkeit testen/], loads: [26, 50, 75], wrong: /Kortisonspritze/ };
 const setLoad = (p, v) => p.locator('#load').evaluate((n, x) => { n.value = x; n.dispatchEvent(new Event('input')); }, v);
 
-async function rehab(t, wrongFirst) {
+async function rehab(t, wrongFirst, plan = KNEE) {
   const { p, click, shot } = t;
   for (let i = 0; i < 3; i++) {
     await p.locator('#load').waitFor();
     if (wrongFirst && i === 1) {
-      await click(/Box Jumps anfangen/);
+      await click(plan.wrong);
       await setLoad(p, 95);
       await click('So behandeln');
       await p.waitForTimeout(150);
       await shot('12-zu-viel');
       await click('Plan anpassen');
     }
-    await click(RIGHT[i]);
-    await setLoad(p, LOADS[i]);
+    await click(plan.right[i]);
+    await setLoad(p, plan.loads[i]);
     if (i === 1) await shot('11-therapie');
     await click('So behandeln');
     await click('Zeit vorspulen');
@@ -209,6 +221,7 @@ async function perfect(size) {
   assert.equal(await btn(/^Merkheft/).textContent(), 'Merkheft');
   await p.waitForTimeout(300);
   await shot('16-danach');
+  await patients(p, 'trainiert/wartet');
   await p.reload();
   assert.match(await p.locator('.taler').textContent(), /^20 Taler/);
   assert.deepEqual(t.errors, []);
@@ -277,7 +290,7 @@ async function sloppy(size) {
   await fehler(t);
   await click('Zurück ins Studio');
   assert.match(await p.locator('.taler').textContent(), /^5 Taler/);
-  assert.equal((await state(p)).patient, 'wartet');
+  await patients(p, 'wartet/wartet');
   // Was nicht beim ersten Mal saß, bleibt offen, auch nach dem Neuladen, bis es sitzt.
   await p.reload();
   assert.equal(await btn(/^Merkheft/).textContent(), 'Merkheft (1 offen)');
@@ -289,6 +302,103 @@ async function sloppy(size) {
   await p.getByText('Nichts mehr offen').waitFor();
   await click('Zuklappen');
   assert.equal(await btn(/^Merkheft/).textContent(), 'Merkheft');
+  assert.deepEqual(t.errors, []);
+  await t.ctx.close();
+}
+
+/** Zweiter Patient: anderer Körper, andere Entscheidung, zuerst jemand anderes mitgenommen. */
+async function shoulder(size, clean) {
+  const t = await start(size);
+  const { p, click, btn } = t;
+  const shot = (n) => t.shot(`s-${n}`);
+  await meet(t, 'Jonas');
+  await click('Komm mit in meinen Raum');
+  await patients(p, 'folgt/wartet');
+  await meet(t, 'Kerem');
+  await shot('01-wechsel');
+  await click('Komm mit in meinen Raum');
+  await patients(p, 'wartet/folgt');
+  await walkTo(p, 25 * 16 + 8, 7 * 16 + 8, 'Fall starten');
+  if (await btn('Fall starten').isVisible()) await click('Fall starten');
+  await p.locator('.bubble strong', { hasText: 'Kerem Demir' }).waitFor();
+  for (const q of [/etwas verändert/, /Bei welcher Bewegung/, /Schulter steif/, /Kribbeln/, /Sturz oder Ruck/, /Krebserkrankung/]) await click(q);
+  await shot('02-antwort');
+  await click('Hypothese aufstellen');
+  await click(clean ? /^Rotatorenmanschetten/ : 'Frozen Shoulder');
+  await click('Untersuchen');
+  await shot('03-tests');
+  const h = (await p.locator('.stage canvas').boundingBox()).height / 200;
+  await click('Painful Arc');
+  await drag(p, 0, (-78 / 180) * 105 * h);
+  await shot('04-arc');
+  await p.mouse.up();
+  assert.match(await p.locator('.finding').textContent(), /75 Grad/);
+  await click('Weiter');
+  await click('Passive Außenrotation');
+  await drag(p, -110 * h, 0);
+  await shot('05-ar');
+  await p.mouse.up();
+  assert.match(await p.locator('.finding').textContent(), /Passiv frei/);
+  await click('Weiter');
+  if (clean) {
+    await click('Außenrotation gegen Widerstand');
+    const grips = p.locator('.grips');
+    await grips.getByRole('button', { name: 'Ellenbogen' }).click();
+    await grips.getByRole('button', { name: 'Handgelenk' }).click();
+    await click('Griff sitzt');
+    await drag(p, 70, 0);
+    await shot('06-widerstand');
+    await p.mouse.up();
+    assert.match(await p.locator('.finding').textContent(), /hält gut dagegen/);
+    await click('Weiter');
+    await click('Halswirbelsäule prüfen');
+    await shot('07-griffe');
+    await click('Einfach ausführen');
+    await click('Weiter');
+  }
+  await click('Zur Entscheidung');
+  await click(clean ? 'Selbst behandeln' : 'Ärztlich abklären lassen');
+  await click(clean ? 'Was steckt dahinter?' : 'Selbst behandeln');
+  await p.getByRole('heading', { name: 'Finde die gereizte Sehne' }).waitFor();
+  const b = await p.locator('.stage canvas').boundingBox();
+  const tap = (x, y) => p.mouse.click(b.x + (x / 320) * b.width, b.y + (y / 200) * b.height);
+  await tap(116, 45);
+  assert.match(await p.locator('.status').textContent(), /Akromion: unauffällig/);
+  await tap(260, 72);
+  assert.match(await p.locator('.status').textContent(), /Folge ihm/);
+  await tap(116, 73);
+  await p.getByRole('heading', { name: clean ? 'Deine Hypothese stimmt' : 'Es war etwas anderes' }).waitFor();
+  await shot('08-gefunden');
+  for (const r of await p.locator('.tag').all()) {
+    const q = await r.boundingBox();
+    assert.ok(q.x + q.width <= b.x + b.width + 1 && q.x >= b.x - 1, 'label is cut off');
+  }
+  await click('Lena nach dem MRT fragen');
+  await p.getByRole('heading', { name: 'Braucht Kerem ein MRT?' }).waitFor();
+  await click('Rehabilitation starten');
+  assert.equal(await rehab(t, !clean, SHOULDER), clean ? 100 : 25 + 20 + 16 + 0 + 6);
+  if (!clean) {
+    await click('Fehler besprechen');
+    for (const [i, a] of [/^Frozen Shoulder/, /^Weil kein einzelner/, /^Aktives Übungsprogramm/, /^Sie kann das Training/].entries()) {
+      await p.getByText(`Fehler ${i + 1} von 4`).waitFor();
+      await p.waitForTimeout(200);
+      await shot(`09-fehler-${i}`);
+      await click('Weiß ich jetzt, prüf mich');
+      await click(a);
+      await click(i === 3 ? 'Was du von Kerem lernst' : 'Nächster Fehler');
+    }
+  } else await click('Was du von Kerem lernst');
+  await click(/^Belastung anpassen und/);
+  await shot('10-merksatz');
+  await click('Zurück ins Studio');
+  assert.match(await p.locator('.taler').textContent(), /^20 Taler/);
+  await patients(p, 'wartet/trainiert');
+  await meet(t, 'Kerem');
+  await shot('11-danach');
+  await click('Später');
+  await click(/^Merkheft/);
+  await p.getByRole('heading', { name: 'Aktiv schmerzhaft, passiv frei' }).waitFor();
+  await click('Zuklappen');
   assert.deepEqual(t.errors, []);
   await t.ctx.close();
 }
@@ -349,7 +459,9 @@ async function storage() {
   await b.ctx.close();
 }
 
-const runs = { 'perfect desk': () => perfect('desk'), 'perfect phone': () => perfect('phone'), 'sloppy desk': () => sloppy('desk'), 'sloppy phone': () => sloppy('phone'), storage, ...Object.fromEntries(['land', 'small', 'phone', 'desk'].map((s) => [`clumsy ${s}`, () => clumsy(s)])) };
+const runs = { 'perfect desk': () => perfect('desk'), 'perfect phone': () => perfect('phone'), 'sloppy desk': () => sloppy('desk'), 'sloppy phone': () => sloppy('phone'), storage, 'shoulder desk': () => shoulder('desk', true), 'shoulder phone': () => shoulder('phone', true), 'shoulder sloppy': () => shoulder('phone', false), ...Object.fromEntries(['land', 'small', 'phone', 'desk'].map((s) => [`clumsy ${s}`, () => clumsy(s)])) };
+for (const name of Object.keys(runs)) if (!name.includes(only)) delete runs[name];
+if (!Object.keys(runs).length) throw new Error(`no run matches "${only}"`);
 const results = await Promise.allSettled(Object.values(runs).map((f) => f()));
 let bad = 0;
 results.forEach((r, i) => {

@@ -1,16 +1,8 @@
 import type { GripId, LegPose } from '../core/types';
+import type { BodyState } from './scene';
 import { DERMIS, GREY, INK, PAPER, SCRUB, SKIN, TEAL } from './palette';
 import { hash, noise, Pix, ramp } from './pix';
 
-export interface LegState {
-  pose: LegPose | 'slr' | 'beugen';
-  /** Winkel für slr und beugen */
-  angle?: number;
-  /** Verschiebung des Unterschenkels nach vorn, beim Frontalbild Aufklappen */
-  shift?: number;
-  patella?: number;
-  hands?: GripId[];
-}
 type P2 = [number, number];
 const rad = (d: number) => (d * Math.PI) / 180;
 const WALL = ramp('#2a4d57', '#33606a', '#3f737b', '#4d868b');
@@ -24,7 +16,7 @@ interface Bones {
   s: number;
 }
 
-function side(st: LegState): Bones {
+function side(st: BodyState): Bones {
   const a0 = st.angle ?? 0;
   const [hipAngle, knee, s, hip]: [number, number, number, P2] = {
     flex20: [14, 26, 1.12, [44, 142]] as [number, number, number, P2],
@@ -33,7 +25,7 @@ function side(st: LegState): Bones {
     slr: [a0, 0, 0.74, [92, 158]] as [number, number, number, P2],
     beugen: [12 + a0 * 0.62, 20 + a0 * 0.92, 0.86, [70, 150]] as [number, number, number, P2],
     frontal: [0, 0, 1, [0, 0]] as [number, number, number, P2],
-  }[st.pose];
+  }[st.pose as LegPose | 'slr' | 'beugen'];
   const t: P2 = [Math.cos(rad(hipAngle)), -Math.sin(rad(hipAngle))];
   const d: P2 = [Math.cos(rad(hipAngle - knee)), -Math.sin(rad(hipAngle - knee))];
   const n: P2 = [d[1], -d[0]];
@@ -44,7 +36,7 @@ function side(st: LegState): Bones {
 }
 
 /** Wo auf der Bühne die Griffpunkte liegen. */
-export function gripPoint(st: LegState, g: GripId): P2 {
+export function gripPoint(st: BodyState, g: GripId): P2 {
   if (st.pose === 'frontal') {
     const sh = st.shift ?? 0;
     return { aussen: [126 + sh, 100], innen: [192 + sh, 104], patella: [160 + sh, 92], fuss: [164 - sh, 172] }[g as 'aussen'] as P2;
@@ -62,7 +54,7 @@ export function gripPoint(st: LegState, g: GripId): P2 {
 }
 
 let bg: Pix | null = null;
-function background(p: Pix): void {
+export function background(p: Pix): void {
   if (!bg) {
     bg = new Pix(p.w, p.h);
     const b = bg;
@@ -74,7 +66,7 @@ function background(p: Pix): void {
   p.data.set(bg.data);
 }
 
-function hand(p: Pix, at: P2, from: P2, over: boolean): void {
+export function hand(p: Pix, at: P2, from: P2, over: boolean): void {
   const [x, y] = at;
   const len = Math.hypot(x - from[0], y - from[1]) || 1;
   const u: P2 = [(x - from[0]) / len, (y - from[1]) / len];
@@ -91,7 +83,7 @@ function hand(p: Pix, at: P2, from: P2, over: boolean): void {
   }
 }
 
-export function drawLeg(p: Pix, st: LegState): void {
+export function drawLeg(p: Pix, st: BodyState): void {
   background(p);
   if (st.pose === 'frontal') return frontal(p, st);
   const b = side(st);
@@ -139,7 +131,7 @@ export function drawLeg(p: Pix, st: LegState): void {
   }
 }
 
-function frontal(p: Pix, st: LegState): void {
+function frontal(p: Pix, st: BodyState): void {
   const sh = st.shift ?? 0;
   const b = new Pix(p.w, p.h);
   b.capsule(150, -6, 34, 158 + sh, 78, 23, SKIN[0]);

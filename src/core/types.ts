@@ -24,14 +24,18 @@ export interface Check {
   options: { label: string; correct: boolean; feedback: string }[];
 }
 
-export type GripId = 'femur' | 'tibia' | 'patella' | 'fuss' | 'wade' | 'fibula' | 'aussen' | 'innen';
+export type GripId =
+  | 'femur' | 'tibia' | 'patella' | 'fuss' | 'wade' | 'fibula' | 'aussen' | 'innen'
+  | 'kopf' | 'schulter' | 'ellenbogen' | 'handgelenk' | 'hand';
 export type LegPose = 'flex20' | 'flex90' | 'gestreckt' | 'frontal';
+export type ArmPose = 'haengt' | 'seite' | 'jobe' | 'hawkins';
+export type Motion = 'slr' | 'beugen' | 'abd' | 'ar';
 
 export type TestGame =
   | {
       /** Griffpunkte wählen, dann in die richtige Richtung ziehen. */
       type: 'hold';
-      pose: LegPose;
+      pose: LegPose | ArmPose;
       grips: GripId[];
       correct: GripId[];
       /** Bildschirmrichtung; null = nur Punkte abtasten. */
@@ -43,7 +47,9 @@ export type TestGame =
   | {
       /** Bewegung führen und bei der Reaktion loslassen. */
       type: 'watch';
-      motion: 'slr' | 'beugen';
+      motion: Motion;
+      /** Zugrichtung im Bild, sonst nach oben. */
+      pull?: 'left';
       range: number;
       /** Winkel, bei dem reagiert wird; null = keine Reaktion. */
       reactsAt: number | null;
@@ -78,7 +84,8 @@ export interface Phase {
   ok: string;
   high: string;
   outcome: string;
-  graft: 'op' | 'gefaesse' | 'umbau' | 'reif';
+  /** Zustand des Gewebes nach dieser Phase, siehe Zoomszene. */
+  tissue: string;
 }
 
 export interface Source {
@@ -91,6 +98,8 @@ export interface CaseDef {
   title: string;
   reviewed: boolean;
   patient: { name: string; age: number; job: string };
+  /** Körperteil im Nominativ und Dativ. */
+  part: [string, string];
   opening: string;
   questions: Question[];
   maxQuestions: number;
@@ -100,7 +109,11 @@ export interface CaseDef {
   maxTests: number;
   decision: Decision;
   decisionFeedback: Record<Decision, string>;
-  report: string;
+  /** Was die Patientin oder der Patient vor der Entscheidung fragt. */
+  plea: string;
+  /** Knopf, wenn die erste Entscheidung falsch war. */
+  correction: string;
+  report: { button: string; title: string; text: string };
   phases: Phase[];
   /** Der eine Merksatz, den man von diesem Patienten mitnimmt. */
   takeaway: { title: string; text: string };

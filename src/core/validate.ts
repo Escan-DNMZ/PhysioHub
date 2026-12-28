@@ -12,7 +12,7 @@ export function validateCase(input: unknown): string[] {
   const { questions = [], tests = [], hypotheses = [], phases = [], sources = [] } = c;
   const unique = (list: { id: string }[]) => new Set(list.map((x) => x.id)).size === list.length;
 
-  need(c.id && c.title && c.opening && c.patient?.name, 'Kopfdaten fehlen');
+  need(c.id && c.title && c.opening && c.patient?.name && c.part && c.plea && c.correction && c.report?.text, 'Kopfdaten fehlen');
   need(questions.length === 12, `Es müssen 12 Fragen sein, sind ${questions.length}`);
   need(tests.length >= 7 && tests.length <= 9, `Es müssen 7 bis 9 Tests sein, sind ${tests.length}`);
   need(hypotheses.length >= 4 && hypotheses.length <= 5, '4 bis 5 Hypothesen nötig');

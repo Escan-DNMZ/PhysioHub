@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { findPath } from '../src/world/path';
+import { CASES } from '../src/cases';
 import { MAP } from '../src/world/map';
 
 const grid = (rows: string[]) => ({ s: (x: number, y: number) => rows[y]?.[x] !== '.', w: rows[0].length, h: rows.length });
@@ -30,7 +31,10 @@ it('real map: patient and Liege can be reached', () => {
     return Math.abs(end.x - to.x) + Math.abs(end.y - to.y);
   };
   expect(MAP.solid(MAP.spawn.x, MAP.spawn.y)).toBe(false);
-  expect(reach(MAP.spawn, MAP.patient)).toBeLessThanOrEqual(1);
+  for (const { play } of CASES) {
+    expect(MAP.solid(play.gym.spot.x, play.gym.spot.y)).toBe(false);
+    expect(reach(MAP.spawn, play.gym.spot)).toBeLessThanOrEqual(1);
+    expect(reach(play.gym.spot, MAP.liege)).toBeLessThanOrEqual(1);
+  }
   expect(reach(MAP.spawn, MAP.liege)).toBeLessThanOrEqual(1);
-  expect(reach(MAP.patient, MAP.liege)).toBeLessThanOrEqual(1);
 });

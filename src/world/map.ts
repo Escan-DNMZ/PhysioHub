@@ -83,6 +83,5 @@ export const MAP = {
   objects,
   athletes,
   spawn: { x: 23, y: 10 } as Point,
-  patient: { x: 15, y: 11 } as Point,
   liege: { x: 25, y: 5 } as Point,
 };

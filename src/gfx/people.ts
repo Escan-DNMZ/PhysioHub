@@ -14,7 +14,7 @@ const DARK = ramp('#140f14', '#261c22', '#3d2c30', '#584042');
 const BROWN = ramp('#2e1a14', '#4c2c1e', '#70442a', '#99663c');
 const BLOND = ramp('#7a5420', '#a87c30', '#d0a548', '#efd07a');
 
-/** 0 = du, 1–5 = Leute im Studio, 6 = Patient. */
+/** 0 = du, 1–5 = Leute im Studio, ab 6 Patienten. */
 export const LOOKS: Look[] = [
   { skin: SKIN[2], hair: BROWN, shirt: SCRUB, pants: ramp('#101c26', '#1a2c3a', '#294454', '#3d6072') },
   { skin: SKIN[2], hair: DARK, shirt: GREY, pants: BLUE, beard: true },
@@ -23,6 +23,7 @@ export const LOOKS: Look[] = [
   { skin: SKIN[2], hair: DARK, shirt: LEAF, pants: PINK, long: true, band: hex('#fbe08e') },
   { skin: SKIN[0], hair: RED, shirt: SCRUB, pants: PAPER, long: true },
   { skin: SKIN[0], hair: DARK, shirt: RED, pants: GREY },
+  { skin: SKIN[2], hair: DARK, shirt: BLUE, pants: PAPER, beard: true },
 ];
 
 export type Dir = 'down' | 'up' | 'left' | 'right';
@@ -33,6 +34,8 @@ export interface Pose {
   crouch?: number;
   arms?: 'normal' | 'up' | 'front' | 'low';
   limp?: boolean;
+  /** Rechter Arm seitlich angehoben, 0..1 von hängend bis senkrecht. Nur von vorn. */
+  raise?: number;
 }
 
 export const SPRITE_W = 26;
@@ -91,9 +94,11 @@ export function drawPerson(look: Look, pose: Pose): Pix {
       p.capsule(cx, chest, 2, cx - swing * 3, hip - 1, 1.6, look.shirt, 0.1);
       hand(cx - swing * 3, hip);
     } else {
-      p.capsule(cx - 6, chest, 2, cx - 6.5, hip - 2, 1.6, look.shirt);
+      const a = (pose.raise ?? 0) * Math.PI;
+      const tip = [cx - 6.5 - Math.sin(a) * 9, chest + Math.cos(a) * (hip - 2 - chest + (a ? 3 : 0))];
+      p.capsule(cx - 6, chest, 2, tip[0], tip[1], 1.6, look.shirt);
       p.capsule(cx + 6, chest, 2, cx + 6.5, hip - 2, 1.6, look.shirt);
-      hand(cx - 6.5, hip - 1 + swing);
+      hand(tip[0] - (a ? 1 : 0), a ? tip[1] : hip - 1 + swing);
       hand(cx + 6.5, hip - 1 - swing);
     }
   } else {

@@ -1,7 +1,6 @@
 import { play } from '../audio';
 import type { GripId, Mood, TestDef } from '../core/types';
-import { drawLeg, gripPoint, type LegState } from '../gfx/leg';
-import { drawFaceInset } from '../gfx/patient';
+import type { Body, BodyState } from '../gfx/scene';
 import { axisOf, gradeHold, gradeWatch, type HoldGame, type WatchGame } from '../minigames/drag';
 import { button, el } from '../ui/dom';
 import { rich } from '../ui/glossary';
@@ -16,6 +15,11 @@ const GRIPS: Record<GripId, string> = {
   fibula: 'Fibulaköpfchen',
   aussen: 'Knie von lateral',
   innen: 'Knie von medial',
+  kopf: 'Kopf',
+  schulter: 'Schulter',
+  ellenbogen: 'Ellenbogen',
+  handgelenk: 'Handgelenk',
+  hand: 'Hand',
 };
 const DIRECTION = { up: 'nach oben', down: 'nach unten', left: 'nach links', right: 'nach rechts' } as const;
 
@@ -28,15 +32,15 @@ export function solution(t: TestDef): string {
 }
 
 /** Der richtig ausgeführte Test als Dauerschleife, für die Besprechung. */
-export function showTest(stage: Stage, t: TestDef, still: () => boolean): void {
+export function showTest(stage: Stage, body: Body, t: TestDef, still: () => boolean): void {
   const g = t.game;
   stage.show((p, time) => {
     const k = still() ? 1 : (1 - Math.cos(time * 2)) / 2;
-    if (g.type === 'watch') return drawLeg(p, { pose: g.motion, angle: (g.reactsAt ?? g.range) * k, hands: ['fuss'] });
-    const st: LegState = { pose: g.pose, hands: g.correct };
+    if (g.type === 'watch') return body.draw(p, { pose: g.motion, angle: (g.reactsAt ?? g.range) * k, hands: [body.lead], t: time });
+    const st: BodyState = { pose: g.pose, hands: g.correct, t: time };
     if (g.correct.includes('patella') && g.direction === 'down') st.patella = g.give * k;
     else if (g.direction) st.shift = (g.direction === 'left' ? -1 : 1) * g.give * k;
-    drawLeg(p, st);
+    body.draw(p, st);
   });
 }
 
@@ -44,7 +48,7 @@ export function showTest(stage: Stage, t: TestDef, still: () => boolean): void {
  * Ein Handgriff auf der Bühne. onResult bekommt, ob er sauber war.
  * Gibt eine Funktion zurück, die alle Zeiger-Ereignisse löst.
  */
-export function runTest(stage: Stage, panel: HTMLElement, t: TestDef, still: () => boolean, onResult: (clean: boolean) => void, onBack: () => void): () => void {
+export function runTest(stage: Stage, panel: HTMLElement, body: Body, t: TestDef, still: () => boolean, onResult: (clean: boolean) => void, onBack: () => void): () => void {
   const abort = new AbortController();
   const on = { signal: abort.signal };
   let done = false;
@@ -75,12 +79,12 @@ export function runTest(stage: Stage, panel: HTMLElement, t: TestDef, still: () 
 
   function hold(g: HoldGame): void {
     const chosen: GripId[] = [];
-    const st: LegState = { pose: g.pose, shift: 0, patella: 0, hands: chosen };
+    const st: BodyState = { pose: g.pose, shift: 0, patella: 0, hands: chosen };
     const onPatella = g.correct.includes('patella') && g.direction === 'down';
     let mood: Mood = 'neutral';
     stage.show((p, time) => {
-      drawLeg(p, st);
-      drawFaceInset(p, mood, time);
+      body.draw(p, { ...st, mood, t: time });
+      body.face?.(p, mood, time);
     });
 
     const status = el('p', { class: 'status', 'aria-live': 'polite' });
@@ -107,7 +111,7 @@ export function runTest(stage: Stage, panel: HTMLElement, t: TestDef, still: () 
       refresh();
     };
     for (const id of g.grips) {
-      const [x, y] = gripPoint({ pose: g.pose }, id);
+      const [x, y] = body.grip({ pose: g.pose }, id);
       const mark = el('button', { type: 'button', class: 'mark', 'aria-label': GRIPS[id], onclick: () => toggle(id) });
       stage.place(mark, x, y);
       const b = button(GRIPS[id], () => toggle(id), 'grip small');
@@ -149,9 +153,8 @@ export function runTest(stage: Stage, panel: HTMLElement, t: TestDef, still: () 
         const along = (dx * ax + dy * ay) / 40;
         const give = right ? g.give : 2;
         const v = give * Math.tanh(along * 1.4);
-        const inBone = g.pose === 'flex90' || g.pose === 'flex20' ? (g.direction === 'left' ? -v : v) : v;
         if (onPatella) st.patella = Math.max(0, v);
-        else st.shift = inBone;
+        else st.shift = g.direction === 'left' ? -v : v;
         mood = Math.abs(along) > 0.6 ? 'sorge' : 'denkt';
       }, o);
       stage.canvas.addEventListener('pointerup', () => {
@@ -180,13 +183,14 @@ export function runTest(stage: Stage, panel: HTMLElement, t: TestDef, still: () 
   }
 
   function watch(g: WatchGame): void {
-    const st: LegState = { pose: g.motion, angle: 0, hands: ['fuss'] };
+    const st: BodyState = { pose: g.motion, angle: 0, hands: [body.lead] };
     let peak = 0;
     const reacts = () => g.reactsAt !== null && (st.angle ?? 0) >= g.reactsAt;
     const gauge = el('p', { class: 'status', 'aria-live': 'off' }, '0 Grad');
     stage.show((p, time) => {
-      drawLeg(p, st);
-      drawFaceInset(p, reacts() ? 'schmerz' : (st.angle ?? 0) > 20 ? 'denkt' : 'neutral', time);
+      const mood: Mood = reacts() ? 'schmerz' : (st.angle ?? 0) > 20 ? 'denkt' : 'neutral';
+      body.draw(p, { ...st, mood, t: time });
+      body.face?.(p, mood, time);
       gauge.textContent = `${Math.round(st.angle ?? 0)} Grad`;
     });
     const auto = button('Einfach ausführen', async () => {
@@ -196,7 +200,7 @@ export function runTest(stage: Stage, panel: HTMLElement, t: TestDef, still: () 
       if (!still()) await stage.animate(1600, (ms) => (st.angle = (end * ms) / 1600));
       finish(true);
     });
-    panel.replaceChildren(el('h2', {}, t.name), el('p', {}, rich(g.hint)), el('p', {}, 'Im Bild gedrückt halten und nach oben ziehen. Achte auf das Gesicht.'), gauge, el('div', { class: 'row' }, auto, back()));
+    panel.replaceChildren(el('h2', {}, t.name), el('p', {}, rich(g.hint)), el('p', {}, `Im Bild gedrückt halten und ${DIRECTION[g.pull ?? 'up']} ziehen. Achte auf das Gesicht.`), gauge, el('div', { class: 'row' }, auto, back()));
     let from: { x: number; y: number } | null = null;
     const reset = () => {
       from = null;
@@ -212,7 +216,7 @@ export function runTest(stage: Stage, panel: HTMLElement, t: TestDef, still: () 
     stage.canvas.addEventListener('pointermove', (e) => {
       if (!from || showing) return;
       const q = stage.point(e);
-      st.angle = Math.max(0, Math.min(g.range, ((from.y - q.y) / 105) * g.range));
+      st.angle = Math.max(0, Math.min(g.range, ((g.pull === 'left' ? from.x - q.x : from.y - q.y) / 105) * g.range));
       peak = Math.max(peak, st.angle);
     }, on);
     stage.canvas.addEventListener('pointerup', () => {

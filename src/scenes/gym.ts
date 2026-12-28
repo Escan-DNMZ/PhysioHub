@@ -1,5 +1,5 @@
 import { play, setSound } from '../audio';
-import { knieVkb } from '../cases/knie-vkb';
+import { CASES, type Case } from '../cases';
 import { reduced, type Game, type Scene } from '../game';
 import { drawBackground, drawBarbell, drawObject, drawRoomFront } from '../gfx/gym';
 import { drawBenchPresser, drawPerson, LOOKS, SPRITE_H, SPRITE_W, type Dir, type Pose } from '../gfx/people';
@@ -15,7 +15,15 @@ interface Actor {
   moving: boolean;
 }
 type PatientState = 'wartet' | 'folgt' | 'trainiert';
-type Target = { kind: 'athlete'; a: Athlete } | { kind: 'patient' } | { kind: 'liege' };
+interface Patient extends Actor {
+  c: Case;
+  name: string;
+  state: PatientState;
+  /** Rückweg an den eigenen Platz */
+  way: Point[];
+  pace: number;
+}
+type Target = { kind: 'athlete'; a: Athlete } | { kind: 'patient'; p: Patient } | { kind: 'liege' };
 
 const SPEED = 78;
 const center = (p: Point) => ({ x: p.x * TILE + 8, y: p.y * TILE + 13 });
@@ -23,7 +31,7 @@ const tileOf = (a: { x: number; y: number }): Point => ({ x: Math.floor(a.x / TI
 
 let background: HTMLCanvasElement | null = null;
 
-export function runGym(host: HTMLElement, game: Game, onCase: () => void): Scene {
+export function runGym(host: HTMLElement, game: Game, onCase: (c: Case) => void): Scene {
   background ??= drawBackground();
   const objects = MAP.objects
     .filter((o) => !o.flat)
@@ -43,15 +51,14 @@ export function runGym(host: HTMLElement, game: Game, onCase: () => void): Scene
   };
   const presser = [0, 3, 6, 9].map((push) => drawBenchPresser(LOOKS[2], push).toCanvas());
 
-  const healed = (game.save.results[knieVkb.id]?.best ?? 0) >= 60;
   const me: Actor = { ...center(MAP.spawn), dir: 'left', moving: false };
-  const pat: Actor = { ...center(MAP.patient), dir: 'down', moving: false };
-  let patient: PatientState = healed ? 'trainiert' : 'wartet';
+  const settled = (c: Case): PatientState => ((game.save.results[c.def.id]?.best ?? 0) >= 60 ? 'trainiert' : 'wartet');
+  const patients: Patient[] = CASES.map((c) => ({ ...center(c.play.gym.spot), dir: 'down', moving: false, c, name: c.def.patient.name.split(' ')[0], state: settled(c), way: [], pace: 1 }));
+  const guest = () => patients.find((p) => p.state === 'folgt');
   const trail: { x: number; y: number }[] = [];
   let path: Point[] = [];
   let pending: Target | null = null;
   let talking = false;
-  let pace = 1;
   const lineIndex = new Map<string, number>();
   const keys = new Set<string>();
 
@@ -76,10 +83,10 @@ export function runGym(host: HTMLElement, game: Game, onCase: () => void): Scene
     game.update({ ...game.save, settings: { ...game.save.settings, ...patch } });
   const heft = button('', () => {
     keys.clear();
-    openMerkheft(game, [knieVkb], heftLabel);
+    openMerkheft(game, CASES.map((c) => c.def), heftLabel);
   }, 'small');
   function heftLabel(): void {
-    const n = openTopics(game, knieVkb).length;
+    const n = CASES.reduce((sum, c) => sum + openTopics(game, c.def).length, 0);
     heft.textContent = n ? `Merkheft (${n} offen)` : 'Merkheft';
   }
   heftLabel();
@@ -95,13 +102,25 @@ export function runGym(host: HTMLElement, game: Game, onCase: () => void): Scene
   host.append(canvas, hud, prompt, box, el('p', { class: 'note' }, 'Lernspiel, ersetzt keine medizinische Beratung.'));
 
   function setTask(): void {
-    task.textContent = {
-      wartet: 'Bei den Boxen humpelt jemand. Geh hin.',
-      folgt: 'Bring Jonas in deinen Raum zur Liege.',
-      trainiert: 'Jonas ist zurück im Training. Weitere Fälle folgen.',
-    }[patient];
+    const g = guest();
+    const waiting = patients.filter((p) => p.state === 'wartet');
+    task.textContent = g ? `Bring ${g.name} in deinen Raum zur Liege.`
+      : waiting.length ? `${waiting[0].c.play.gym.task}${waiting.length > 1 ? ` ${waiting.length} Leute warten auf dich.` : ''}`
+      : 'Alle sind zurück im Training. Weitere Fälle folgen.';
   }
   setTask();
+  /** Nimmt jemanden mit. Wer vorher mitkam, geht an den eigenen Platz zurück. */
+  function invite(p: Patient): void {
+    const old = guest();
+    if (old && old !== p) {
+      old.state = settled(old.c);
+      old.way = findPath(MAP.solid, MAP.w, MAP.h, tileOf(old), old.c.play.gym.spot);
+    }
+    p.state = 'folgt';
+    p.way = [];
+    trail.length = 0;
+    setTask();
+  }
 
   // Größe: ganze Vielfache der Gerätepixel, damit nichts verschmiert.
   let scale = 4;
@@ -121,7 +140,7 @@ export function runGym(host: HTMLElement, game: Game, onCase: () => void): Scene
   }
   resize();
 
-  const posOf = (t: Target) => (t.kind === 'athlete' ? center(t.a) : t.kind === 'patient' ? pat : center(MAP.liege));
+  const posOf = (t: Target) => (t.kind === 'athlete' ? center(t.a) : t.kind === 'patient' ? t.p : center(MAP.liege));
   const near = (t: Target) => {
     const p = posOf(t);
     const reach = t.kind === 'athlete' && ['bench', 'theke'].includes(t.a.act) ? 50 : 34;
@@ -129,8 +148,8 @@ export function runGym(host: HTMLElement, game: Game, onCase: () => void): Scene
   };
   function targets(): Target[] {
     const list: Target[] = MAP.athletes.map((a) => ({ kind: 'athlete', a }));
-    if (patient === 'folgt') list.unshift({ kind: 'liege' });
-    else list.unshift({ kind: 'patient' });
+    for (const p of patients) if (p.state !== 'folgt') list.unshift({ kind: 'patient', p });
+    if (guest()) list.unshift({ kind: 'liege' });
     return list;
   }
   const current = () => targets().find(near) ?? null;
@@ -165,17 +184,17 @@ export function runGym(host: HTMLElement, game: Game, onCase: () => void): Scene
       const i = lineIndex.get(t.a.id) ?? 0;
       lineIndex.set(t.a.id, (i + 1) % t.a.lines.length);
       say(t.a.name, t.a.lines[i], [['Weiter', () => {}, true]]);
-    } else if (t.kind === 'liege') onCase();
-    else if (patient === 'trainiert') {
-      say('Jonas', 'Schau, Landung ganz leise! Willst du den Fall noch mal durchgehen?', [
+    } else if (t.kind === 'liege') onCase(guest()!.c);
+    else if (t.p.state === 'trainiert') {
+      say(t.p.name, `${t.p.c.play.gym.back} Willst du den Fall noch mal durchgehen?`, [
         ['Später', () => {}],
-        ['Fall wiederholen', () => { patient = 'folgt'; setTask(); }, true],
+        ['Fall wiederholen', () => invite(t.p), true],
       ]);
     } else {
-      pat.dir = 'down';
-      say('Jonas', knieVkb.opening, [
+      t.p.dir = 'down';
+      say(t.p.name, t.p.c.def.opening, [
         ['Später', () => {}],
-        ['Komm mit in meinen Raum', () => { patient = 'folgt'; trail.length = 0; setTask(); }, true],
+        ['Komm mit in meinen Raum', () => invite(t.p), true],
       ]);
     }
   }
@@ -220,51 +239,56 @@ export function runGym(host: HTMLElement, game: Game, onCase: () => void): Scene
           if (free(me.x, me.y + sy)) { me.y += sy; me.moving ||= sy !== 0; }
         }
       } else if (path.length) {
-        const to = center(path[0]);
-        const [dx, dy] = [to.x - me.x, to.y - me.y];
-        const d = Math.hypot(dx, dy);
-        const s = SPEED * dt;
-        me.moving = true;
-        if (d > 0.5) me.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
-        if (d <= s) {
-          me.x = to.x;
-          me.y = to.y;
-          path.shift();
-        } else {
-          me.x += (dx / d) * s;
-          me.y += (dy / d) * s;
-        }
+        advance(me, path, SPEED * dt);
         if (pending && near(pending)) act();
       }
     }
-    // Jonas: humpelt auf und ab oder folgt dir.
-    pat.moving = false;
-    if (patient === 'folgt') {
-      const last = trail.at(-1);
-      if (!last || Math.hypot(last.x - me.x, last.y - me.y) > 3) trail.push({ x: me.x, y: me.y });
-      const gap = Math.hypot(me.x - pat.x, me.y - pat.y);
-      if (gap > 24 && trail.length) {
-        const to = trail[0];
-        const d = Math.hypot(to.x - pat.x, to.y - pat.y);
-        const s = SPEED * dt * (gap > 60 ? 1.6 : 1.02);
-        if (Math.abs(to.x - pat.x) > Math.abs(to.y - pat.y)) pat.dir = to.x > pat.x ? 'right' : 'left';
-        else if (d > 0.5) pat.dir = to.y > pat.y ? 'down' : 'up';
-        pat.moving = true;
-        if (d <= s) Object.assign(pat, trail.shift());
-        else {
-          pat.x += ((to.x - pat.x) / d) * s;
-          pat.y += ((to.y - pat.y) / d) * s;
+    for (const p of patients) {
+      p.moving = false;
+      if (p.state === 'folgt') follow(p, dt);
+      else if (p.way.length) advance(p, p.way, SPEED * dt);
+      else if (p.state === 'wartet' && p.c.play.gym.sign === 'humpelt' && !talking && !near({ kind: 'patient', p })) {
+        const home = center(p.c.play.gym.spot);
+        p.x += p.pace * 14 * dt;
+        if (Math.abs(p.x - home.x) > 18) {
+          p.x = home.x + p.pace * 18;
+          p.pace = -p.pace;
         }
+        p.dir = p.pace > 0 ? 'right' : 'left';
+        p.moving = true;
       }
-    } else if (patient === 'wartet' && !talking && !near({ kind: 'patient' })) {
-      const home = center(MAP.patient);
-      pat.x += pace * 14 * dt;
-      if (Math.abs(pat.x - home.x) > 18) {
-        pat.x = home.x + pace * 18;
-        pace = -pace;
-      }
-      pat.dir = pace > 0 ? 'right' : 'left';
-      pat.moving = true;
+    }
+  }
+  function advance(a: Actor, way: Point[], s: number): void {
+    const to = center(way[0]);
+    const [dx, dy] = [to.x - a.x, to.y - a.y];
+    const d = Math.hypot(dx, dy);
+    a.moving = true;
+    if (d > 0.5) a.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
+    if (d <= s) {
+      a.x = to.x;
+      a.y = to.y;
+      way.shift();
+    } else {
+      a.x += (dx / d) * s;
+      a.y += (dy / d) * s;
+    }
+  }
+  function follow(p: Patient, dt: number): void {
+    const last = trail.at(-1);
+    if (!last || Math.hypot(last.x - me.x, last.y - me.y) > 3) trail.push({ x: me.x, y: me.y });
+    const gap = Math.hypot(me.x - p.x, me.y - p.y);
+    if (gap <= 24 || !trail.length) return;
+    const to = trail[0];
+    const d = Math.hypot(to.x - p.x, to.y - p.y);
+    const s = SPEED * dt * (gap > 60 ? 1.6 : 1.02);
+    if (Math.abs(to.x - p.x) > Math.abs(to.y - p.y)) p.dir = to.x > p.x ? 'right' : 'left';
+    else if (d > 0.5) p.dir = to.y > p.y ? 'down' : 'up';
+    p.moving = true;
+    if (d <= s) Object.assign(p, trail.shift());
+    else {
+      p.x += ((to.x - p.x) / d) * s;
+      p.y += ((to.y - p.y) / d) * s;
     }
   }
 
@@ -312,24 +336,37 @@ export function runGym(host: HTMLElement, game: Game, onCase: () => void): Scene
     }
     const walk = (a: Actor, rate: number) => (a.moving ? Math.floor((time / 1000) * rate) & 3 : 0);
     items.push({ y: me.y, f: () => { shadow(me.x, me.y); sprite(person(0, { dir: me.dir, step: walk(me, 8) }), me.x, me.y); } });
-    if (patient === 'trainiert') {
-      const c = center(MAP.patient);
-      const jump = t ? Math.max(0, Math.sin(t * 3)) * 12 : 0;
-      pat.x = c.x;
-      pat.y = c.y;
-      items.push({ y: c.y, f: () => { shadow(c.x, c.y); sprite(person(6, { dir: 'down', step: 0, crouch: jump ? 0 : 3, arms: jump > 4 ? 'up' : 'normal' }), c.x, c.y - jump); } });
-    } else
-      items.push({ y: pat.y, f: () => {
-        shadow(pat.x, pat.y);
-        // Humpeln: kurzer Stand auf dem verletzten Bein, der Körper sackt ab.
-        const s = walk(pat, 5);
-        sprite(person(6, { dir: pat.dir, step: s, limp: true }), pat.x, pat.y + (s === 1 ? 2 : 0));
-      } });
+    for (const p of patients) items.push({ y: p.y, f: () => drawPatient(p, t, walk(p, 5)) });
     items.sort((a, b) => a.y - b.y).forEach((i) => i.f());
 
     const hop = Math.round(Math.sin(t * 5) * 2);
-    if (patient === 'wartet') marker(pat.x, pat.y - 42 + hop, '!');
-    if (patient === 'folgt') marker(center(MAP.liege).x, center(MAP.liege).y - 44 + hop, 'v');
+    for (const p of patients) if (p.state === 'wartet') marker(p.x, p.y - 42 + hop, '!');
+    if (guest()) marker(center(MAP.liege).x, center(MAP.liege).y - 44 + hop, 'v');
+  }
+
+  function drawPatient(p: Patient, t: number, step: number): void {
+    const { look, sign } = p.c.play.gym;
+    const hurt = p.state !== 'trainiert';
+    const pose: Pose = { dir: p.dir, step };
+    let lift = 0;
+    shadow(p.x, p.y);
+    if (hurt && sign === 'humpelt') {
+      // Kurzer Stand auf dem verletzten Bein, der Körper sackt ab.
+      pose.limp = true;
+      lift = step === 1 ? -2 : 0;
+    } else if (!p.moving) {
+      pose.dir = 'down';
+      if (hurt) {
+        // Hebt den Arm, kommt nicht weit und lässt ihn schnell wieder sinken.
+        const k = (t % 3) / 3;
+        if (p.state === 'wartet') pose.raise = Math.round((k < 0.6 ? k / 0.6 : k < 0.7 ? 1 : Math.max(0, 1 - (k - 0.7) * 8)) * 4) / 10;
+      } else if (sign === 'humpelt') {
+        lift = t ? Math.max(0, Math.sin(t * 3)) * 12 : 0;
+        pose.crouch = lift ? 0 : 3;
+        pose.arms = lift > 4 ? 'up' : 'normal';
+      } else pose.arms = Math.sin(t * 2.2) > 0 ? 'up' : 'front';
+    }
+    sprite(person(look, pose), p.x, p.y - lift);
   }
 
   function marker(x: number, y: number, kind: '!' | 'v'): void {
@@ -353,9 +390,9 @@ export function runGym(host: HTMLElement, game: Game, onCase: () => void): Scene
     draw(now);
     const t = talking ? null : current();
     prompt.hidden = !t;
-    const label = !t ? '' : t.kind === 'liege' ? 'Fall starten' : `Mit ${t.kind === 'patient' ? 'Jonas' : t.a.name} reden`;
+    const label = !t ? '' : t.kind === 'liege' ? 'Fall starten' : `Mit ${t.kind === 'patient' ? t.p.name : t.a.name} reden`;
     if (prompt.textContent !== label) prompt.textContent = label;
-    canvas.dataset.state = `${Math.round(me.x)},${Math.round(me.y)},${patient},${cam.x},${cam.y},${scale}`;
+    canvas.dataset.state = `${Math.round(me.x)},${Math.round(me.y)},${patients.map((p) => p.state).join('/')},${cam.x},${cam.y},${scale}`;
     raf = requestAnimationFrame(frame);
   }
 
