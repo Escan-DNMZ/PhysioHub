@@ -65,6 +65,7 @@ export interface Face {
 const JONAS: Face = { skin: SKIN[0], hair: JONAS_HAIR, stubble: true };
 const LENA: Face = { skin: SKIN[0], hair: LENA_HAIR, long: true };
 
+export const MIRIAM: Face = { skin: SKIN[1], hair: JONAS_HAIR, long: true };
 export const KEREM: Face = { skin: SKIN[2], hair: JONAS_HAIR, beard: true };
 
 const LIP = DERMIS[0];
@@ -245,6 +246,48 @@ export function drawKerem(p: Pix, mood: Mood, t: number, talking: boolean, heale
   p.capsule(cx + 30, 86 + b, 10, cx + 37, 106, 8, BLUE, -0.05);
   for (let i = 0; i < 9; i++) p.rect(cx - 20 + hash(i, 41) * 40, 84 + hash(i, 42) * 34, 2, 1 + (i % 2), i % 3 ? PAPER[4] : YELLOW[3]);
   head(p, cx, 48 + b, KEREM, mood, t, talking);
+}
+
+/** Miriam sitzt schief auf der Liege, das Gewicht auf der linken Seite. */
+export function drawMiriam(p: Pix, mood: Mood, t: number, talking: boolean, healed = false): void {
+  drawRoom(p);
+  const cx = 168;
+  const b = Math.round(Math.sin(t * 1.8));
+  const lean = healed ? 0 : 7;
+  const skin = MIRIAM.skin;
+  couch(p);
+  for (const s of [1, -1]) {
+    // Das rechte Bein (links im Bild) streckt sie von sich, um den Nerv zu entlasten.
+    const x = cx + s * 16 - (s < 0 && !healed ? 8 : 0);
+    p.capsule(x, 144, 11, x + s * 2, 182, 8, GREY, s > 0 ? -0.1 : 0);
+    p.capsule(x + s * 2, 191, 7, x + s * 6, 196, 7.5, YELLOW);
+    p.capsule(cx + s * 11, 128, 14, x, 143, 12.5, GREY, s > 0 ? -0.05 : 0.05);
+  }
+  p.capsule(cx - 16 + lean, 84 + b, 12, cx - 11, 122, 13, LEAF);
+  p.capsule(cx + 16 + lean, 84 + b, 12, cx + 11, 122, 13, LEAF);
+  p.capsule(cx + lean, 88 + b, 18, cx, 120, 18, LEAF, 0.05);
+  p.ellipse(cx + lean, 72 + b, 12, 7, LEAF, -0.25);
+  if (healed) {
+    // Beide Fäuste hoch: Kreuzheben klappt wieder
+    for (const s of [1, -1]) {
+      p.capsule(cx + s * 38, 96 + b, 6, cx + s * 40, 70 + b, 5, skin, s > 0 ? -0.05 : 0.05);
+      p.ellipse(cx + s * 40, 64 + b, 6, 6.5, skin, 0.12);
+      p.capsule(cx + s * 27, 84 + b, 9, cx + s * 37, 96 + b, 7.5, LEAF, s > 0 ? -0.05 : 0.05);
+    }
+  } else {
+    const hold = mood === 'schmerz' || mood === 'sorge';
+    // Rechte Hand am unteren Rücken oder am Oberschenkel, links stützt sie sich ab
+    if (hold) p.capsule(cx - 31, 104, 6, cx - 18, 118, 5.5, skin, 0.02);
+    else {
+      p.capsule(cx - 30, 106, 6, cx - 22, 128, 5, skin, 0.05);
+      p.ellipse(cx - 21, 131, 6.5, 4.5, skin, 0.12);
+    }
+    p.capsule(cx - 24 + lean, 86 + b, 9, cx - 31, 104, 7.5, LEAF);
+    p.capsule(cx + 40, 108, 6, cx + 47, 127, 5, skin, -0.05);
+    p.ellipse(cx + 48, 130, 6.5, 4.5, skin);
+    p.capsule(cx + 27 + lean, 86 + b, 9, cx + 40, 106, 7.5, LEAF, -0.05);
+  }
+  head(p, cx + lean * 1.4, 48 + b, MIRIAM, mood, t, talking);
 }
 
 /** Kollegin Lena steht im Türrahmen. */

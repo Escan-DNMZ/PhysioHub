@@ -15,6 +15,12 @@ const GRIPS: Record<GripId, string> = {
   fibula: 'Fibulaköpfchen',
   aussen: 'Knie von lateral',
   innen: 'Knie von medial',
+  knie: 'Knie',
+  schienbein: 'Distale Tibia',
+  achilles: 'Achillessehne',
+  ferse: 'Ferse',
+  fussrand: 'Lateraler Fußrand',
+  grosszeh: 'Großzehe',
   kopf: 'Kopf',
   schulter: 'Schulter',
   ellenbogen: 'Ellenbogen',
@@ -28,7 +34,7 @@ export function solution(t: TestDef): string {
   const g = t.game;
   if (g.type === 'watch') return g.reactsAt === null ? 'Hier gibt es keine Reaktion: bis zum Ende bewegen.' : `Die Reaktion kommt bei etwa ${g.reactsAt} Grad.`;
   const grips = g.correct.map((c) => GRIPS[c]).join(' und ');
-  return g.direction ? `Griff: ${grips}. Bewegung im Bild ${DIRECTION[g.direction]}.` : `Abtasten: ${grips}.`;
+  return g.direction ? `Griff: ${grips}. Bewegung im Bild ${DIRECTION[g.direction]}.` : `${g.action ?? 'Abtasten'}: ${grips}.`;
 }
 
 /** Der richtig ausgeführte Test als Dauerschleife, für die Besprechung. */
@@ -90,7 +96,7 @@ export function runTest(stage: Stage, panel: HTMLElement, body: Body, t: TestDef
     const status = el('p', { class: 'status', 'aria-live': 'polite' });
     const need = g.correct.length;
     const marks = new Map<GripId, HTMLButtonElement[]>();
-    const go = button(g.direction ? 'Griff sitzt' : 'Abtasten', () => (g.direction ? startPull() : finish(gradeHold(g, chosen, 0, 0))), 'primary');
+    const go = button(g.direction ? 'Griff sitzt' : (g.action ?? 'Abtasten'), () => (g.direction ? startPull() : finish(gradeHold(g, chosen, 0, 0))), 'primary');
     const auto = button('Einfach ausführen', demo);
     const list = el('div', { class: 'grips' });
 

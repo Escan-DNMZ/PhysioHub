@@ -381,7 +381,12 @@ export function runGym(host: HTMLElement, game: Game, onCase: (c: Case) => void)
       lift = step === 1 ? -2 : 0;
     } else if (!p.moving) {
       pose.dir = 'down';
-      if (hurt) {
+      if (sign === 'ruecken') {
+        // Vorher: vorgebeugt, richtet sich mühsam ein Stück auf. Nachher: Kreuzheben mit der Stange.
+        const wave = (Math.sin(t * (hurt ? 0.9 : 2)) + 1) / 2;
+        pose.crouch = hurt ? 3 + Math.round(wave * 2) : Math.round(wave * 5);
+        pose.arms = 'low';
+      } else if (hurt) {
         // Hebt den Arm, kommt nicht weit und lässt ihn schnell wieder sinken.
         const k = (t % 3) / 3;
         if (p.state === 'wartet') pose.raise = Math.round((k < 0.6 ? k / 0.6 : k < 0.7 ? 1 : Math.max(0, 1 - (k - 0.7) * 8)) * 4) / 10;
@@ -392,6 +397,7 @@ export function runGym(host: HTMLElement, game: Game, onCase: (c: Case) => void)
       } else pose.arms = Math.sin(t * 2.2) > 0 ? 'up' : 'front';
     }
     sprite(person(look, pose), p.x, p.y - lift);
+    if (!hurt && sign === 'ruecken' && !p.moving) ctx.drawImage(bar, Math.round(p.x) - 22, Math.round(p.y) - 17 + (pose.crouch ?? 0));
   }
 
   function marker(x: number, y: number, kind: '!' | 'v'): void {

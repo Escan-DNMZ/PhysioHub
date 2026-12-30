@@ -1,9 +1,9 @@
-import type { ArmPose, GripId, LegPose, Mood, Motion } from '../core/types';
+import type { ArmPose, GripId, LegPose, LyingPose, Mood, Motion } from '../core/types';
 import type { Pix, Pt } from './pix';
 
 /** Was am Körper beim Testen gerade zu sehen ist. */
 export interface BodyState {
-  pose: LegPose | ArmPose | Motion;
+  pose: LegPose | ArmPose | LyingPose | Motion;
   /** Winkel bei geführten Bewegungen */
   angle?: number;
   /** Sichtbares Nachgeben in Bildpunkten, nach links negativ */
@@ -64,7 +64,7 @@ export interface GymRole {
   spot: { x: number; y: number };
   look: number;
   /** Was man schon von weitem sieht */
-  sign: 'humpelt' | 'arm';
+  sign: 'humpelt' | 'arm' | 'ruecken';
   task: string;
   /** Begrüßung nach der Genesung */
   back: string;

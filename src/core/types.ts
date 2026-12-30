@@ -26,20 +26,24 @@ export interface Check {
 
 export type GripId =
   | 'femur' | 'tibia' | 'patella' | 'fuss' | 'wade' | 'fibula' | 'aussen' | 'innen'
+  | 'knie' | 'schienbein' | 'achilles' | 'ferse' | 'fussrand' | 'grosszeh'
   | 'kopf' | 'schulter' | 'ellenbogen' | 'handgelenk' | 'hand';
 export type LegPose = 'flex20' | 'flex90' | 'gestreckt' | 'frontal';
 export type ArmPose = 'haengt' | 'seite' | 'jobe' | 'hawkins';
-export type Motion = 'slr' | 'beugen' | 'abd' | 'ar';
+export type LyingPose = 'liegt';
+export type Motion = 'slr' | 'slrx' | 'hueft' | 'hueftx' | 'beugen' | 'abd' | 'ar';
 
 export type TestGame =
   | {
       /** Griffpunkte wählen, dann in die richtige Richtung ziehen. */
       type: 'hold';
-      pose: LegPose | ArmPose;
+      pose: LegPose | ArmPose | LyingPose;
       grips: GripId[];
       correct: GripId[];
       /** Bildschirmrichtung; null = nur Punkte abtasten. */
       direction: 'up' | 'down' | 'left' | 'right' | null;
+      /** Was man ohne Zug an dieser Stelle tut, sonst "Abtasten". */
+      action?: string;
       /** Wie weit das Gelenk sichtbar nachgibt (Pixel). */
       give: number;
       hint: string;

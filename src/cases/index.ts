@@ -1,11 +1,14 @@
 import type { CaseDef } from '../core/types';
 import { armGrip, drawArm } from '../gfx/arm';
 import { ANCHORS, drawKnee, hitStructure, STRUCTURE_NAMES } from '../gfx/knee';
+import { DISC_ANCHORS, DISC_NAMES, drawDisc, hitDisc } from '../gfx/disc';
 import { drawLeg, gripPoint } from '../gfx/leg';
-import { drawFaceInset, drawJonas, drawKerem } from '../gfx/patient';
+import { drawLying, lyingGrip, miriamInset } from '../gfx/lying';
+import { drawFaceInset, drawJonas, drawKerem, drawMiriam } from '../gfx/patient';
 import type { Play } from '../gfx/scene';
 import { drawShoulder, hitShoulder, SHOULDER_ANCHORS, SHOULDER_NAMES } from '../gfx/shoulder';
 import { knieVkb } from './knie-vkb';
+import { lwsBandscheibe } from './lws-bandscheibe';
 import { schulterRm } from './schulter-rm';
 
 /** Fachlicher Inhalt plus alles, was man davon im Spiel sieht. */
@@ -50,6 +53,29 @@ export const CASES: Case[] = [
         start: { state: 'gereizt', label: 'Supraspinatussehne', text: '' },
         after: { ruhig: 'Reizung klingt ab', kraeftiger: 'Verträgt mehr Last', belastbar: 'Belastbare Sehne' },
         watch: 'Beobachte beim Dosieren die Sehne.',
+      },
+    },
+  },
+  {
+    def: lwsBandscheibe,
+    play: {
+      voice: 225,
+      patient: drawMiriam,
+      body: { draw: drawLying, grip: lyingGrip, rest: { pose: 'liegt' }, lead: 'fuss', face: miriamInset },
+      gym: { spot: { x: 17, y: 5 }, look: 8, sign: 'ruecken', task: 'Neben der Hantelplattform steht jemand ganz schief. Geh hin.', back: 'Schau, die Stange geht wieder hoch! Und mein Bein ist ruhig.' },
+      zoom: {
+        title: 'Blick in die Wirbelsäule', at: [108, 146], paint: drawDisc, hit: hitDisc, names: DISC_NAMES, anchors: DISC_ANCHORS,
+        task: 'Finde die Ursache für den Beinschmerz', hint: 'Querschnitt auf Höhe L5/S1. Vorn ist oben, Miriams rechte Seite ist links.',
+        target: { id: 'vorfall', label: 'Bandscheibenvorfall L5/S1', state: 'vorfall' }, also: ['wurzel', 'nucleus'],
+        explain: 'Gewebe aus dem Kern ist durch den Faserring nach hinten rechts ausgetreten. Dort reizt es die Nervenwurzel S1. Die linke Wurzel hat Platz.',
+        miss: (id) =>
+          id === 'wurzel' ? 'Nervenwurzel S1: gerötet und geschwollen. Was drückt von vorn auf sie?'
+          : id === 'nucleus' ? 'Nucleus pulposus: Folge ihm nach hinten. Bleibt er im Ring?'
+          : id === 'anulus' ? 'Anulus fibrosus: Such die Stelle, an der der Ring offen ist.'
+          : `${DISC_NAMES[id]}: unauffällig. Such weiter.`,
+        start: { state: 'vorfall', label: 'Bandscheibenvorfall', text: '' },
+        after: { abbau: 'Fresszellen räumen auf', kleiner: 'Der Vorfall schrumpft', ruhig: 'Die Wurzel hat wieder Platz' },
+        watch: 'Beobachte beim Dosieren die Nervenwurzel.',
       },
     },
   },
