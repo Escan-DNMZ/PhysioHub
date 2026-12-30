@@ -5,6 +5,8 @@ import { drawBackground, drawBarbell, drawObject, drawRoomFront } from '../gfx/g
 import { drawBenchPresser, drawPerson, LOOKS, SPRITE_H, SPRITE_W, type Dir, type Pose } from '../gfx/people';
 import { button, el } from '../ui/dom';
 import { openMerkheft, openTopics } from '../ui/merkheft';
+import { setRun } from '../core/save';
+import { openSpielstand } from '../ui/spielstand';
 import { MAP, ROOM, TILE, type Athlete } from '../world/map';
 import { findPath, type Point } from '../world/path';
 
@@ -31,7 +33,7 @@ const tileOf = (a: { x: number; y: number }): Point => ({ x: Math.floor(a.x / TI
 
 let background: HTMLCanvasElement | null = null;
 
-export function runGym(host: HTMLElement, game: Game, onCase: (c: Case) => void): Scene {
+export function runGym(host: HTMLElement, game: Game, onCase: (c: Case) => void, restart: () => void): Scene {
   background ??= drawBackground();
   const objects = MAP.objects
     .filter((o) => !o.flat)
@@ -51,7 +53,9 @@ export function runGym(host: HTMLElement, game: Game, onCase: (c: Case) => void)
   };
   const presser = [0, 3, 6, 9].map((push) => drawBenchPresser(LOOKS[2], push).toCanvas());
 
-  const me: Actor = { ...center(MAP.spawn), dir: 'left', moving: false };
+  const old = game.save.at;
+  const me: Actor = { ...(old && !MAP.solid(tileOf(old).x, tileOf(old).y) ? old : center(MAP.spawn)), dir: 'left', moving: false };
+  const begun = (c: Case) => game.save.runs[c.def.id];
   const settled = (c: Case): PatientState => ((game.save.results[c.def.id]?.best ?? 0) >= 60 ? 'trainiert' : 'wartet');
   const patients: Patient[] = CASES.map((c) => ({ ...center(c.play.gym.spot), dir: 'down', moving: false, c, name: c.def.patient.name.split(' ')[0], state: settled(c), way: [], pace: 1 }));
   const guest = () => patients.find((p) => p.state === 'folgt');
@@ -96,6 +100,7 @@ export function runGym(host: HTMLElement, game: Game, onCase: (c: Case) => void)
     el('div', { class: 'row' },
       el('span', { class: 'taler' }, `${game.save.taler} Taler`),
       heft,
+      button('Spielstand', () => { keys.clear(); openSpielstand(game, restart); }, 'small'),
       toggle('Ton', () => game.save.settings.sound, (v) => { setting({ sound: v }); setSound(v); }),
       toggle('Animation', () => !game.save.settings.reducedMotion, (v) => setting({ reducedMotion: !v })),
     ),
@@ -104,8 +109,10 @@ export function runGym(host: HTMLElement, game: Game, onCase: (c: Case) => void)
 
   function setTask(): void {
     const g = guest();
+    const half = patients.filter((p) => begun(p.c)).at(-1);
     const waiting = patients.filter((p) => p.state === 'wartet');
     task.textContent = g ? `Bring ${g.name} in deinen Raum zur Liege.`
+      : half ? `Du warst mitten im Fall von ${half.name}. Geh hin, um weiterzumachen.`
       : waiting.length ? `${waiting[0].c.play.gym.task}${waiting.length > 1 ? ` ${waiting.length} Leute warten auf dich.` : ''}`
       : 'Alle sind zurück im Training. Weitere Fälle folgen.';
   }
@@ -186,7 +193,13 @@ export function runGym(host: HTMLElement, game: Game, onCase: (c: Case) => void)
       lineIndex.set(t.a.id, (i + 1) % t.a.lines.length);
       say(t.a.name, t.a.voice, t.a.lines[i], [['Weiter', () => {}, true]]);
     } else if (t.kind === 'liege') onCase(guest()!.c);
-    else if (t.p.state === 'trainiert') {
+    else if (begun(t.p.c)) {
+      say(t.p.name, t.p.c.play.voice, 'Machen wir da weiter, wo wir waren?', [
+        ['Später', () => {}],
+        ['Von vorn anfangen', () => { game.update(setRun(game.save, t.p.c.def.id, null)); invite(t.p); }],
+        ['Weitermachen', () => onCase(t.p.c), true],
+      ]);
+    } else if (t.p.state === 'trainiert') {
       say(t.p.name, t.p.c.play.voice, `${t.p.c.play.gym.back} Willst du den Fall noch mal durchgehen?`, [
         ['Später', () => {}],
         ['Fall wiederholen', () => invite(t.p), true],
@@ -386,6 +399,10 @@ export function runGym(host: HTMLElement, game: Game, onCase: (c: Case) => void)
         const wave = (Math.sin(t * (hurt ? 0.9 : 2)) + 1) / 2;
         pose.crouch = hurt ? 3 + Math.round(wave * 2) : Math.round(wave * 5);
         pose.arms = 'low';
+      } else if (sign === 'beine') {
+        // Vorher: steht unsicher und tritt auf der Stelle. Nachher: marschiert wieder.
+        pose.step = Math.floor(t * (hurt ? 1.4 : 5)) & 3;
+        if (hurt) pose.crouch = 1 + (Math.floor(t * 0.7) & 1);
       } else if (hurt) {
         // Hebt den Arm, kommt nicht weit und lässt ihn schnell wieder sinken.
         const k = (t % 3) / 3;
@@ -447,9 +464,18 @@ export function runGym(host: HTMLElement, game: Game, onCase: (c: Case) => void)
   }, on);
   raf = requestAnimationFrame(frame);
   setAmbience(true);
+  const here = () => {
+    const at = { x: Math.round(me.x), y: Math.round(me.y) };
+    if (at.x !== game.save.at?.x || at.y !== game.save.at?.y) game.update({ ...game.save, at });
+  };
+  const saver = setInterval(here, 2000);
+  addEventListener('pagehide', here, on);
+  document.addEventListener('visibilitychange', here, on);
 
   return {
     stop() {
+      here();
+      clearInterval(saver);
       setAmbience(false);
       cancelAnimationFrame(raf);
       abort.abort();

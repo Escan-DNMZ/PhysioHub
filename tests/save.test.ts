@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { defaults, loadSave, recordResult, setOpen, solved, writeSave } from '../src/core/save';
+import { defaults, fromCode, loadSave, recordResult, setOpen, setRun, solved, toCode, writeSave, type Run } from '../src/core/save';
 
 const mem = (init?: string) => {
   let v: string | null = init ?? null;
@@ -30,7 +30,7 @@ it('records best, last, attempts and Taler', () => {
 });
 it('a save from before the Merkheft keeps Taler and results', () => {
   const old = { version: 1, taler: 45, results: { 'knie-vkb': { best: 71, last: 71, attempts: 1 } }, settings: { reducedMotion: false, sound: true } };
-  expect(loadSave(mem(JSON.stringify(old)))).toEqual({ save: { ...old, open: {} }, damaged: false });
+  expect(loadSave(mem(JSON.stringify(old)))).toEqual({ save: { ...old, open: {}, runs: {}, at: null }, damaged: false });
 });
 it('a broken Merkheft does not cost the rest of the save', () => {
   const bad = { ...recordResult(defaults(), 'a', 85), open: { a: [1, 'hyp'], b: 'x' } };
@@ -45,4 +45,23 @@ it('open topics are replaced by the newest run and leave when solved', () => {
   expect(s.open.a).toEqual(['hyp', 'p:0']);
   expect(solved(s, 'a', 'hyp').open.a).toEqual(['p:0']);
   expect(solved(s, 'b', 'hyp').open).toEqual({ a: ['hyp', 'p:0'], b: [] });
+});
+
+const run: Run = { place: 'tests', phase: 0, talk: 'Äh, „nein“.', session: { asked: ['a'], tested: [], unclear: [], hypothesis: null, firstDecision: null, treat: [] } };
+it('a started case survives, a broken one is dropped, the newest is last', () => {
+  let s = setRun(setRun({ ...defaults(), at: { x: 10, y: 20 } }, 'a', run), 'b', run);
+  s = setRun(s, 'a', run);
+  expect(Object.keys(s.runs)).toEqual(['b', 'a']);
+  const m = mem();
+  writeSave(s, m);
+  expect(loadSave(m).save).toEqual(s);
+  expect(setRun(s, 'a', null).runs).toEqual({ b: run });
+  const bad = JSON.stringify({ ...s, runs: { a: { place: 'mond', session: {} }, b: 4, c: { place: 'tests' } }, at: { x: 'x' } });
+  expect(loadSave(mem(bad))).toEqual({ save: { ...s, runs: {}, at: null }, damaged: false });
+});
+it('the code carries everything, with umlauts and stray line breaks', () => {
+  const s = setRun(recordResult(defaults(), 'a', 85), 'b', run);
+  const code = toCode(s);
+  expect(fromCode(` ${code.slice(0, 40)}\n${code.slice(40)} `)).toEqual(s);
+  for (const x of ['', 'abc', code.slice(0, -9), 'PHYSIOHUB1.%%%', `PHYSIOHUB1.${btoa('{}')}`]) expect(fromCode(x), x).toBeNull();
 });

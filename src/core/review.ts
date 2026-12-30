@@ -42,7 +42,7 @@ export const topicIds = (c: CaseDef): string[] => [
   ...c.questions.filter((q) => q.kind !== 'neutral').map((q) => `q:${q.id}`),
   'hyp',
   ...c.tests.filter((t) => t.value !== 'useful').map((t) => `t:${t.id}`),
-  'auswahl',
+  ...(c.decision === 'notfall' ? [] : ['auswahl']),
   'dec',
   ...c.phases.map((_, i) => `p:${i}`),
   BONUS,
@@ -77,7 +77,7 @@ export function mistakes(c: CaseDef, s: Session): Mistake[] {
   const out: Mistake[] = [];
   const asked = (kind: 'redflag' | 'key') => {
     for (const q of c.questions)
-      if (q.kind === kind && !s.asked.has(q.id))
+      if (q.kind === kind && !s.asked.has(q.id) && !s.early)
         out.push({
           topic: `q:${q.id}`, area: kind === 'redflag' ? 'Red Flags' : 'Anamnese', title: 'Diese Frage hat gefehlt',
           yours: 'Nicht gefragt', better: q.label, why: [q.why ?? ''], quote: q.answer,
@@ -96,15 +96,16 @@ export function mistakes(c: CaseDef, s: Session): Mistake[] {
 
   const open = (v: string) => c.tests.filter((t) => t.value === v && !s.tested.has(t.id));
   const did = c.tests.filter((t) => s.tested.has(t.id));
-  for (const t of open('required'))
+  const urgent = c.decision === 'notfall';
+  for (const t of urgent ? [] : open('required'))
     out.push({
       topic: `t:${t.id}`, area: 'Tests', title: 'Dieser Test hat gefehlt',
       yours: did.length ? did.map((x) => x.name).join(', ') : 'Kein Test', better: t.name, why: [t.meaning],
     });
   const instead = list([...open('required'), ...open('useful')].slice(0, 3).map((t) => t.name));
   for (const t of did.filter((x) => x.value === 'irrelevant'))
-    out.push({ topic: `t:${t.id}`, area: 'Tests', title: 'Dieser Test war nicht nötig', yours: t.name, better: instead, why: [t.meaning] });
-  if (s.score().tests < 20 && !out.some((m) => m.area === 'Tests'))
+    out.push({ topic: `t:${t.id}`, area: 'Tests', title: 'Dieser Test war nicht nötig', yours: t.name, better: urgent ? 'Den Rettungsdienst früher rufen' : instead, why: [t.meaning] });
+  if (!urgent && s.score().tests < 20 && !out.some((m) => m.area === 'Tests'))
     out.push({ topic: 'auswahl', area: 'Tests', title: 'Du hattest noch Tests übrig', yours: did.map((t) => t.name).join(', '), better: `Zusätzlich ${instead}`, why: [c.testAdvice] });
 
   if (s.firstDecision && s.firstDecision !== c.decision)
@@ -121,7 +122,7 @@ export function mistakes(c: CaseDef, s: Session): Mistake[] {
       topic: `p:${i}`, area: 'Therapie', title: p.title,
       yours: mine?.label ?? 'Nichts', better: a.optionOk ? 'Die Maßnahme stimmt, die Dosis nicht' : correct(p.options).label,
       why: [!a.optionOk && mine?.feedback, !a.optionOk && plain(correct(p.options).feedback), a.load !== 'ok' && p[a.load]].filter((x) => !!x) as string[],
-      load: { value: a.value, range: p.load, result: a.load },
+      load: p.load && { value: a.value, range: p.load, result: a.load },
     });
   });
   return out;

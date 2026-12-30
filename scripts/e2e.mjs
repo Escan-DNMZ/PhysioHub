@@ -80,7 +80,7 @@ async function walkTo(p, wx, wy, promptText) {
   }
   throw new Error(`never reached "${promptText}" ${JSON.stringify(await state(p))}`);
 }
-const SPOT = { Jonas: [15, 11], Kerem: [10, 6], Miriam: [17, 5] };
+const SPOT = { Jonas: [15, 11], Kerem: [10, 6], Miriam: [17, 5], Ulla: [20, 11] };
 async function meet(t, name) {
   const { p, btn, click } = t;
   const [x, y] = SPOT[name];
@@ -222,8 +222,10 @@ async function perfect(size) {
   assert.equal(await btn(/^Merkheft/).textContent(), 'Merkheft');
   await p.waitForTimeout(300);
   await shot('16-danach');
-  await patients(p, 'trainiert/wartet/wartet');
+  await patients(p, 'trainiert/wartet/wartet/wartet');
   await p.reload();
+  await p.getByText('1 von 4 Patienten geschafft, 20 Taler.').waitFor();
+  await click('Ins Studio');
   assert.match(await p.locator('.taler').textContent(), /^20 Taler/);
   assert.deepEqual(t.errors, []);
   await t.ctx.close();
@@ -251,12 +253,15 @@ async function sloppy(size) {
   const t = await start(size);
   const { p, click, btn } = t;
   await enter(t);
-  // Abbrechen: nichts wird gutgeschrieben, danach beginnt der Fall neu.
+  // Von vorn: nichts wird gutgeschrieben, danach beginnt der Fall neu.
   await click(/Wie genau/);
   await click('Raum verlassen');
-  await click('Abbrechen');
+  await meet(t, 'Jonas');
+  await click('Von vorn anfangen');
   assert.match(await p.locator('.taler').textContent(), /^0 Taler/);
-  await enter(t);
+  await walkTo(p, 25 * 16 + 8, 7 * 16 + 8, 'Fall starten');
+  if (await btn('Fall starten').isVisible()) await click('Fall starten');
+  await p.locator('.case').waitFor();
   assert.equal(await p.locator('.pips .on').count(), 7);
   for (const q of [/Wie genau/, /gehört oder/, /dick geworden/, /stabil an/, /vier Schritte/]) await click(q);
   // Falscher Notfall
@@ -291,9 +296,11 @@ async function sloppy(size) {
   await fehler(t);
   await click('Zurück ins Studio');
   assert.match(await p.locator('.taler').textContent(), /^5 Taler/);
-  await patients(p, 'wartet/wartet/wartet');
+  await patients(p, 'wartet/wartet/wartet/wartet');
   // Was nicht beim ersten Mal saß, bleibt offen, auch nach dem Neuladen, bis es sitzt.
   await p.reload();
+  await p.getByText('1 Thema im Merkheft offen').waitFor();
+  await click('Ins Studio');
   assert.equal(await btn(/^Merkheft/).textContent(), 'Merkheft (1 offen)');
   await click(/^Merkheft/);
   await t.shot('17-merkheft');
@@ -314,11 +321,11 @@ async function shoulder(size, clean) {
   const shot = (n) => t.shot(`s-${n}`);
   await meet(t, 'Jonas');
   await click('Komm mit in meinen Raum');
-  await patients(p, 'folgt/wartet/wartet');
+  await patients(p, 'folgt/wartet/wartet/wartet');
   await meet(t, 'Kerem');
   await shot('01-wechsel');
   await click('Komm mit in meinen Raum');
-  await patients(p, 'wartet/folgt/wartet');
+  await patients(p, 'wartet/folgt/wartet/wartet');
   await walkTo(p, 25 * 16 + 8, 7 * 16 + 8, 'Fall starten');
   if (await btn('Fall starten').isVisible()) await click('Fall starten');
   await p.locator('.bubble strong', { hasText: 'Kerem Demir' }).waitFor();
@@ -393,7 +400,7 @@ async function shoulder(size, clean) {
   await shot('10-merksatz');
   await click('Zurück ins Studio');
   assert.match(await p.locator('.taler').textContent(), /^20 Taler/);
-  await patients(p, 'wartet/trainiert/wartet');
+  await patients(p, 'wartet/trainiert/wartet/wartet');
   await meet(t, 'Kerem');
   await shot('11-danach');
   await click('Später');
@@ -412,7 +419,7 @@ async function back(size, clean) {
   await meet(t, 'Miriam');
   await shot('01-treffen');
   await click('Komm mit in meinen Raum');
-  await patients(p, 'wartet/wartet/folgt');
+  await patients(p, 'wartet/wartet/folgt/wartet');
   await walkTo(p, 25 * 16 + 8, 7 * 16 + 8, 'Fall starten');
   if (await btn('Fall starten').isVisible()) await click('Fall starten');
   await p.locator('.bubble strong', { hasText: 'Miriam' }).waitFor();
@@ -489,7 +496,7 @@ async function back(size, clean) {
   }
   await shot('08-merksatz');
   await click('Zurück ins Studio');
-  await patients(p, 'wartet/wartet/trainiert');
+  await patients(p, 'wartet/wartet/trainiert/wartet');
   await meet(t, 'Miriam');
   await shot('09-danach');
   assert.deepEqual(t.errors, []);
@@ -583,6 +590,8 @@ async function storage() {
   await a.ctx.close();
   const b = await start('desk', () => Object.defineProperty(window, 'localStorage', { get() { throw new Error('blocked'); } }));
   assert.match(await b.p.locator('.taler').textContent(), /^0 Taler/);
+  await b.p.getByRole('heading', { name: 'Hier wird nichts gespeichert' }).waitFor();
+  await b.click('Verstanden');
   await b.click('Los geht es');
   await b.click(/^Animation/);
   assert.match(await b.btn(/^Animation/).textContent(), /aus$/);
@@ -590,7 +599,198 @@ async function storage() {
   await b.ctx.close();
 }
 
-const runs = { 'perfect desk': () => perfect('desk'), 'perfect phone': () => perfect('phone'), 'sloppy desk': () => sloppy('desk'), 'sloppy phone': () => sloppy('phone'), storage, sound, 'shoulder desk': () => shoulder('desk', true), 'shoulder phone': () => shoulder('phone', true), 'back desk': () => back('desk', true), 'back phone': () => back('phone', true), 'back sloppy': () => back('phone', false), 'shoulder sloppy': () => shoulder('phone', false), ...Object.fromEntries(['land', 'small', 'phone', 'desk'].map((s) => [`clumsy ${s}`, () => clumsy(s)])) };
+async function toUlla(t) {
+  const { p, click, btn } = t;
+  await meet(t, 'Ulla');
+  await t.shot('c-01-treffen');
+  await click('Komm mit in meinen Raum');
+  await patients(p, 'wartet/wartet/wartet/folgt');
+  await walkTo(p, 25 * 16 + 8, 7 * 16 + 8, 'Fall starten');
+  if (await btn('Fall starten').isVisible()) await click('Fall starten');
+  await p.locator('.bubble strong', { hasText: 'Ulla' }).waitFor();
+}
+async function findMass(t, hypo) {
+  const { p } = t;
+  await p.getByRole('heading', { name: 'Finde, was auf die Nerven drückt' }).waitFor();
+  await t.shot('c-07-zoom');
+  const b = await p.locator('.stage canvas').boundingBox();
+  const tap = (x, y) => p.mouse.click(b.x + (x / 320) * b.width, b.y + (y / 200) * b.height);
+  await tap(208, 112);
+  assert.match(await p.locator('.status').textContent(), /auf beiden Seiten/);
+  await tap(150, 138);
+  assert.match(await p.locator('.status').textContent(), /Hier sitzt der Schaden/);
+  await tap(160, 112);
+  await p.getByRole('heading', { name: hypo }).waitFor();
+  await t.shot('c-08-gefunden');
+  const seen = [];
+  for (const r of await p.locator('.tag').all()) {
+    const q = await r.boundingBox();
+    assert.ok(seen.every((o) => q.x >= o.x + o.width || o.x >= q.x + q.width || q.y >= o.y + o.height || o.y >= q.y + q.height), 'labels overlap');
+    seen.push(q);
+    assert.ok(q.x + q.width <= b.x + b.width + 1 && q.x >= b.x - 1, 'label is cut off');
+  }
+  await t.click('Den Anruf aus der Klinik annehmen');
+  await t.shot('c-09-bericht');
+  await t.click('Die Operation ansehen');
+  await p.waitForTimeout(1300);
+  await t.shot('c-10-op');
+  await t.click('Zur Auswertung');
+}
+/** Vierter Patient: Notfall. clean = früh gerufen, mit Neuladen mitten im Einsatz. */
+async function cauda(size, clean) {
+  const t = await start(size);
+  const { p, click } = t;
+  const shot = (n) => t.shot(`c-${n}`);
+  await toUlla(t);
+  await click(/Wasserlassen wie immer/);
+  await shot('02-antwort');
+  if (clean) {
+    await click('Notfall');
+    await click('Ja, Notfall');
+    await shot('03-lena');
+    await click('Weiter');
+    await p.getByRole('heading', { name: 'Die Leitstelle fragt' }).waitFor();
+    await shot('04-leitstelle');
+    await click('Cauda-equina-Syndrom');
+    await click('Weiter');
+    await shot('05-anruf');
+    await click(/^Adresse nennen/);
+    await shot('05-gut');
+    await click('Weiter');
+    // Neu laden mitten im Einsatz
+    await p.reload();
+    await click('Weiter mit Ulla');
+    await p.getByRole('heading', { name: 'Bis der Rettungswagen da ist' }).waitFor();
+    await shot('06-warten');
+    await click(/^Bei ihr bleiben/);
+    await click('Weiter');
+    await shot('06-uebergabe');
+    await click(/^Geordnet/);
+    await click('Was steckt dahinter?');
+    await findMass(t, 'Deine Hypothese stimmt');
+  } else {
+    await click('Hypothese aufstellen');
+    await click(/^Bandscheibenvorfall/);
+    await click('Untersuchen');
+    await click('Kraft der Plantarflexion');
+    await shot('03-kraft');
+    await click('Einfach ausführen');
+    await click('Weiter');
+    await click('Zur Entscheidung');
+    await click('Selbst behandeln');
+    await shot('04-stopp');
+    await click('Lena ruft die 112');
+    await findMass(t, 'Es war etwas anderes');
+  }
+  await p.waitForTimeout(200);
+  await shot('11-auswertung');
+  const total = Number(await p.locator('.total').textContent());
+  if (clean) {
+    assert.equal(total, 100);
+    await click('Was du von Ulla lernst');
+    await shot('12-merksatz');
+    await click('Zurück ins Studio');
+    await patients(p, 'wartet/wartet/wartet/trainiert');
+    await meet(t, 'Ulla');
+    await shot('13-danach');
+  } else {
+    assert.ok(total <= 40, `missed emergency: ${total}`);
+    assert.match(await p.locator('.panel').textContent(), /höchstens 40/);
+    await click('Fehler besprechen');
+    await shot('12-fehler');
+  }
+  assert.deepEqual(t.errors, []);
+  await t.ctx.close();
+}
+
+/** Speichern: neu laden an jeder Stelle, weitermachen über das Studio, Code auf ein anderes Gerät. */
+async function resume(size) {
+  const t = await start(size);
+  const { p, click, shot, btn } = t;
+  const again = async () => {
+    await p.reload();
+    await p.getByText('Bei Jonas warst du mitten im Fall.').waitFor();
+    await click('Weiter mit Jonas');
+  };
+  await enter(t);
+  await click(/Wie genau/);
+  await click(/gehört oder/);
+  await again();
+  assert.equal(await p.locator('.pips .on').count(), 5, 'questions stay used');
+  await click('Hypothese aufstellen');
+  await click('Ruptur des vorderen Kreuzbands');
+  await again();
+  await p.getByRole('heading', { name: 'Was vermutest du?' }).waitFor();
+  await click('Untersuchen');
+  await click('Lachman-Test');
+  await click('Einfach ausführen');
+  await p.locator('.finding').waitFor();
+  await again();
+  assert.match(await p.locator('.panel').textContent(), /noch 3 von 4 Tests/);
+  await click('Raum verlassen');
+  assert.match(await p.locator('.task').textContent(), /mitten im Fall von Jonas/);
+  await shot('r-01-studio');
+  await meet(t, 'Jonas');
+  await shot('r-02-weiter');
+  await click('Weitermachen');
+  assert.match(await p.locator('.panel').textContent(), /noch 3 von 4 Tests/);
+  await click('Zur Entscheidung');
+  await click('Ärztlich abklären lassen');
+  await click('Was steckt dahinter?');
+  await click('Zeig es mir');
+  await click('Bericht der Orthopädie lesen');
+  await click('Rehabilitation starten');
+  await click(KNEE.right[0]);
+  await setLoad(p, KNEE.loads[0]);
+  await click('So behandeln');
+  await click('Zeit vorspulen');
+  await btn('Nächster Termin').waitFor();
+  await again();
+  await p.waitForTimeout(200);
+  await shot('r-03-termin2');
+  await click(KNEE.right[1]);
+  await setLoad(p, KNEE.loads[1]);
+  await click('So behandeln');
+  await click('Zeit vorspulen');
+  await p.waitForTimeout(1300);
+  await click('Nächster Termin');
+  await click(KNEE.right[2]);
+  await setLoad(p, KNEE.loads[2]);
+  await click('So behandeln');
+  await click('Zeit vorspulen');
+  await p.waitForTimeout(1300);
+  await click('Zur Auswertung');
+  const total = await p.locator('.total').textContent();
+  await again();
+  assert.equal(await p.locator('.total').textContent(), total, 'same result after reload');
+  await click('Zurück ins Studio');
+  const taler = await p.locator('.taler').textContent();
+  assert.match(taler, /^(5|20) Taler/, 'counted once');
+  // Code mitnehmen
+  await click('Spielstand');
+  await shot('r-04-spielstand');
+  const code = await p.locator('#code').inputValue();
+  await click('Schließen');
+  const u = await start(size);
+  await u.click('Spielstand');
+  await u.p.getByText('Einen Code laden').click();
+  await u.p.locator('#other').fill('Quatsch');
+  await u.click('Laden');
+  await u.p.getByText('kann ich nicht lesen').waitFor();
+  await u.p.locator('#other').fill(code);
+  await u.shot('r-05-laden');
+  await u.p.waitForTimeout(420);
+  await u.click('Laden');
+  assert.equal(await u.p.locator('.taler').textContent(), taler);
+  await u.p.reload();
+  await u.p.getByRole('heading', { name: 'Willkommen zurück' }).waitFor();
+  await u.shot('r-06-zurueck');
+  assert.deepEqual([...t.errors, ...u.errors], []);
+  await t.ctx.close();
+  await u.ctx.close();
+}
+
+const runs = { 'perfect desk': () => perfect('desk'), 'perfect phone': () => perfect('phone'), 'sloppy desk': () => sloppy('desk'), 'sloppy phone': () => sloppy('phone'), storage, sound, 'cauda desk': () => cauda('desk', true), 'cauda phone': () => cauda('phone', true), 'cauda sloppy': () => cauda('phone', false), 'resume desk': () => resume('desk'), 'resume phone': () => resume('phone'), 'shoulder desk': () => shoulder('desk', true), 'shoulder phone': () => shoulder('phone', true), 'back desk': () => back('desk', true), 'back phone': () => back('phone', true), 'back sloppy': () => back('phone', false), 'shoulder sloppy': () => shoulder('phone', false), ...Object.fromEntries(['land', 'small', 'phone', 'desk'].map((s) => [`clumsy ${s}`, () => clumsy(s)])) };
 for (const name of Object.keys(runs)) if (!name.includes(only)) delete runs[name];
 if (!Object.keys(runs).length) throw new Error(`no run matches "${only}"`);
 const results = await Promise.allSettled(Object.values(runs).map((f) => f()));

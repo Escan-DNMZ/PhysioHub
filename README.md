@@ -24,6 +24,7 @@ node scripts/single.mjs spiel.html   # alles in einer einzigen HTML-Datei
 - `src/gfx/`: alle Zeichnungen, Pixel für Pixel im Code
 - `src/core/review.ts`: findet die Fehler eines Durchlaufs und die passende Prüfungsfrage
 - `src/scenes/`: Studio, Fall, Tests
+- `src/core/save.ts`: Spielstand im Browser, auch angefangene Fälle; `src/ui/spielstand.ts` zeigt ihn und gibt ihn als Code für andere Geräte aus
 - `src/audio.ts`, `src/sounds/`: Geräusche, alle CC0 (`docs/klaenge.md`)
 - `src/ui/glossary.ts`: Fachwörter mit türkischer Erklärung
 - `docs/superpowers/`: Design und Plan

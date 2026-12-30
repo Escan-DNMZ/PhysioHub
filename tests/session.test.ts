@@ -4,7 +4,7 @@ import { knieVkb as c } from '../src/cases/knie-vkb';
 
 const byKind = (k: string) => c.questions.filter((q) => q.kind === k).map((q) => q.id);
 const ids = (v: string) => c.tests.filter((t) => t.value === v).map((t) => t.id);
-const mid = (i: number) => (c.phases[i].load[0] + c.phases[i].load[1]) / 2;
+const mid = (i: number) => (c.phases[i].load![0] + c.phases[i].load![1]) / 2;
 const right = (i: number) => c.phases[i].options.find((o) => o.correct)!.id;
 const wrong = (i: number) => c.phases[i].options.find((o) => !o.correct)!.id;
 

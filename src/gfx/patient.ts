@@ -59,12 +59,14 @@ export interface Face {
   skin: Ramp;
   hair: Ramp;
   long?: boolean;
+  glasses?: boolean;
   stubble?: boolean;
   beard?: boolean;
 }
 const JONAS: Face = { skin: SKIN[0], hair: JONAS_HAIR, stubble: true };
 const LENA: Face = { skin: SKIN[0], hair: LENA_HAIR, long: true };
 
+export const ULLA: Face = { skin: SKIN[0], hair: ramp('#4f5a61', '#7c868b', '#a9b1b3', '#d5dadb'), glasses: true };
 export const MIRIAM: Face = { skin: SKIN[1], hair: JONAS_HAIR, long: true };
 export const KEREM: Face = { skin: SKIN[2], hair: JONAS_HAIR, beard: true };
 
@@ -78,7 +80,7 @@ export function head(p: Pix, cx: number, cy: number, f: Face, mood: Mood, t: num
     p.capsule(cx - 19, cy + 6, 7, cx - 20, cy + 38, 6, f.hair, -0.05);
     p.capsule(cx + 19, cy + 6, 7, cx + 20, cy + 38, 6, f.hair, -0.15);
   }
-  p.capsule(cx, cy + 14, 8, cx, cy + 32, 9, f.skin, -0.25);
+  p.capsule(cx, cy + 14, 8, cx, cy + (f.glasses ? 24 : 32), 9, f.skin, f.glasses ? -0.14 : -0.25);
   p.ellipse(cx - 19, cy + 2, 4, 6, f.skin, -0.05);
   p.ellipse(cx + 19, cy + 2, 4, 6, f.skin, -0.15);
   p.ellipse(cx, cy - 2, 19, 20, f.skin, 0.12);
@@ -119,6 +121,16 @@ export function head(p: Pix, cx: number, cy: number, f: Face, mood: Mood, t: num
     const inner = { neutral: 0, froh: -1, denkt: s > 0 ? -2 : 1, sorge: -2, schmerz: 2 }[mood];
     const outer = { neutral: 0, froh: 0, denkt: s > 0 ? -2 : 1, sorge: 1, schmerz: -1 }[mood];
     p.line(ex - s * 4, ey - 6 + inner, ex + s * 4, ey - 6 + outer, f.hair[1], 2);
+  }
+  if (f.glasses) {
+    for (const s of [-1, 1]) {
+      const x = cx + s * 8;
+      p.rect(x - 6, cy - 4, 12, 1, RED[1]);
+      p.rect(x - 6, cy + 5, 12, 1, RED[1]);
+      p.rect(x - 6, cy - 4, 1, 10, RED[1]);
+      p.rect(x + 5, cy - 4, 1, 10, RED[1]);
+    }
+    p.rect(cx - 2, cy - 1, 4, 1, RED[1]);
   }
   p.rect(cx - 1, cy + 2, 2, 6, f.skin[2]);
   p.rect(cx - 2, cy + 8, 5, 1, f.skin[1]);
@@ -288,6 +300,67 @@ export function drawMiriam(p: Pix, mood: Mood, t: number, talking: boolean, heal
     p.capsule(cx + 27 + lean, 86 + b, 9, cx + 40, 106, 7.5, LEAF, -0.05);
   }
   head(p, cx + lean * 1.4, 48 + b, MIRIAM, mood, t, talking);
+}
+
+/** Ulla sitzt auf der Kante, beide Beine taub und schwer. */
+export function drawUlla(p: Pix, mood: Mood, t: number, talking: boolean, healed = false): void {
+  drawRoom(p);
+  const cx = 168;
+  const b = Math.round(Math.sin(t * 1.8));
+  couch(p);
+  for (const s of [1, -1]) {
+    const x = cx + s * 17;
+    p.capsule(x, 144, 11, x + s * 2, 182, 8.5, BLUE, s > 0 ? -0.1 : 0);
+    p.capsule(x + s * 2, 191, 7, x + s * 5, 196, 8, GREY);
+    p.capsule(cx + s * 11, 128, 14, x, 143, 13, BLUE, s > 0 ? -0.05 : 0.05);
+  }
+  p.capsule(cx - 18, 85 + b, 13, cx - 13, 122, 14, YELLOW);
+  p.capsule(cx + 18, 85 + b, 13, cx + 13, 122, 14, YELLOW);
+  p.capsule(cx, 88 + b, 20, cx, 120, 20, YELLOW, 0.04);
+  p.ellipse(cx, 72 + b, 13, 7, YELLOW, -0.25);
+  // Posthorn auf der Brust
+  p.ellipse(cx + 12, 94 + b, 4, 3.5, GREY);
+  p.ellipse(cx + 12, 94 + b, 1.8, 1.5, YELLOW);
+  p.rect(cx + 15, 91 + b, 4, 2, GREY[1]);
+  const rub = !healed && mood !== 'froh' ? Math.round(Math.sin(t * 2.4) * 3) : 0;
+  for (const s of [1, -1]) {
+    const wave = healed && s > 0;
+    const [ex, ey, hx, hy] = wave ? [cx + 38, 96, cx + 44 + Math.round(Math.sin(t * 6) * 3), 66] : [cx + s * 37, 108, cx + s * 22, 134 + rub];
+    p.capsule(ex, ey, 6.5, hx, hy, 5, SKIN[0], s > 0 ? -0.05 : 0.05);
+    p.ellipse(hx, hy + (wave ? -5 : 1), 6.5, wave ? 6.5 : 4.5, SKIN[0], 0.12);
+    p.capsule(cx + s * 29, 86 + b, 9.5, ex, ey, 7.5, YELLOW, s > 0 ? -0.05 : 0.05);
+  }
+  head(p, cx, 48 + b, ULLA, mood, t, talking);
+}
+
+/** Blaulicht vor dem Fenster. level 0: nichts, 1: weit weg, 2: der Wagen steht da. */
+export function drawRescue(p: Pix, t: number, level: number): void {
+  const flash = Math.floor(t * 5) % 2 === 0;
+  if (level === 0) {
+    // Hörer in der Ecke: Es klingelt noch.
+    p.rect(304, 2, 4, 9, INK);
+    p.rect(286, 10, 24, 38, INK);
+    if (flash) for (const r of [8, 13]) for (let a = -0.7; a <= 0.7; a += 0.06) p.set(Math.round(284 - Math.cos(a) * r), Math.round(24 + Math.sin(a) * r), INK);
+    p.rect(288, 12, 20, 34, flash ? LEAF[4] : LEAF[3]);
+    for (let i = 0; i < 9; i++) p.rect(291 + (i % 3) * 5, 26 + Math.floor(i / 3) * 5, 3, 3, INK);
+    p.rect(291, 15, 13, 6, PAPER[4]);
+    return;
+  }
+  if (level > 1) {
+    p.rect(27, 50, 58, 24, INK);
+    p.rect(28, 51, 56, 21, PAPER[4]);
+    p.rect(28, 62, 56, 4, RED[3]);
+    p.rect(68, 54, 13, 7, SKY[0]);
+    p.rect(40, 52, 3, 9, RED[2]);
+    p.rect(37, 55, 9, 3, RED[2]);
+    for (const x of [39, 73]) {
+      p.ellipse(x, 74, 5, 4.5, [INK, INK]);
+      p.ellipse(x, 74, 2, 2, STEEL);
+    }
+    p.rect(58, 47, 10, 4, flash ? BLUE[4] : BLUE[1]);
+    p.rect(59, 23, 3, 56, PAPER[4]);
+  }
+  if (flash) for (let y = 23; y < 79; y++) for (let x = 23; x < 97; x++) if ((x + y) % 2 === 0) p.set(x, y, BLUE[level > 1 ? 4 : 3]);
 }
 
 /** Kollegin Lena steht im Türrahmen. */

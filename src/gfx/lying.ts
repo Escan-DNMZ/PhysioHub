@@ -1,13 +1,12 @@
 import type { GripId, Mood } from '../core/types';
 import { background, hand } from './leg';
-import { DERMIS, GREY, INK, LEAF, PAPER, SCRUB, TEAL } from './palette';
-import { MIRIAM, head } from './patient';
-import { hash, Pix, type Pt } from './pix';
+import { BLUE, DERMIS, GREY, INK, LEAF, PAPER, SCRUB, TEAL, YELLOW } from './palette';
+import { MIRIAM, ULLA, head, type Face } from './patient';
+import { hash, Pix, type Pt, type Ramp } from './pix';
 import type { BodyState } from './scene';
 
 /** Rückenlage von der Seite, Kopf links. Das rechte Bein liegt vorn. */
 const HIP: Pt = [124, 145];
-const skin = MIRIAM.skin;
 const rad = (d: number) => (d * Math.PI) / 180;
 
 interface Limb {
@@ -52,7 +51,8 @@ export function lyingGrip(st: BodyState, g: GripId): Pt {
   }
 }
 
-export function drawLying(p: Pix, st: BodyState): void {
+export const lying = (who: Face, shirt: Ramp, pants: Ramp) => (p: Pix, st: BodyState): void => {
+  const skin = who.skin;
   background(p);
   const b = new Pix(p.w, p.h);
   const leg = (l: Limb, lift: number) => {
@@ -60,26 +60,26 @@ export function drawLying(p: Pix, st: BodyState): void {
     b.ellipse(l.ankle[0] + l.d[0] * 6, l.ankle[1] + l.d[1] * 6 + 2, 7.5, 7, skin, lift);
     b.capsule(l.ankle[0] + l.d[0] * 4, l.ankle[1] + l.d[1] * 4, 7.5, foot[0], foot[1], 4.5, skin, lift);
     b.capsule(l.knee[0], l.knee[1], 11, l.ankle[0], l.ankle[1], 7, skin, lift);
-    b.capsule(l.hip[0], l.hip[1], 18, l.knee[0], l.knee[1], 12.5, GREY, lift);
-    b.capsule(l.knee[0], l.knee[1], 12, l.knee[0] + l.d[0] * 30, l.knee[1] + l.d[1] * 30, 10, GREY, lift);
+    b.capsule(l.hip[0], l.hip[1], 18, l.knee[0], l.knee[1], 12.5, pants, lift);
+    b.capsule(l.knee[0], l.knee[1], 12, l.knee[0] + l.d[0] * 30, l.knee[1] + l.d[1] * 30, 10, pants, lift);
   };
   // Kissen und Kopf im Profil, Blick zur Decke
   b.capsule(12, 152, 9, 38, 153, 8, PAPER, 0);
-  b.ellipse(22, 143, 15, 14, MIRIAM.hair, 0.05);
+  b.ellipse(22, 143, 15, 14, who.hair, 0.05);
   b.capsule(44, 146, 7, 32, 143, 8, skin, -0.05);
   b.ellipse(28, 138, 12, 12.5, skin, 0.1);
   b.ellipse(29, 126, 3, 3.5, skin, 0.2);
-  b.capsule(14, 134, 6, 22, 128, 4.5, MIRIAM.hair, 0.15);
+  b.capsule(14, 134, 6, 22, 128, 4.5, who.hair, 0.15);
   b.set(23, 129, INK);
   b.rect(35, 128, 2, 2, DERMIS[0]);
   leg(limb(st, false), -0.2);
   // Rumpf im grünen Shirt
-  b.capsule(58, 143, 16, 108, 144, 16, LEAF, 0.08);
-  b.ellipse(62, 137, 14, 12, LEAF, 0.18);
+  b.capsule(58, 143, 16, 108, 144, 16, shirt, 0.08);
+  b.ellipse(62, 137, 14, 12, shirt, 0.18);
   leg(limb(st, true), 0.06);
-  b.capsule(100, 144, 17, 124, 145, 17.5, GREY, 0.04);
+  b.capsule(100, 144, 17, 124, 145, 17.5, pants, 0.04);
   b.capsule(58, 146, 7, 92, 152, 5.5, skin, 0.12);
-  b.capsule(56, 144, 8.5, 70, 148, 7.5, LEAF, 0.2);
+  b.capsule(56, 144, 8.5, 70, 148, 7.5, shirt, 0.2);
   b.ellipse(97, 152, 6, 4.5, skin, 0.2);
   b.outline(INK);
   for (let y = 158; y < 166; y++) for (let x = 0; x < p.w; x++) if (b.get(x, y - 6) && (x + y) % 2) p.set(x, y, TEAL[2]);
@@ -103,14 +103,18 @@ export function drawLying(p: Pix, st: BodyState): void {
       : g === 'ferse' ? [334, at[1] + 46] : g === 'grosszeh' ? [at[0] - 60, 30] : st.pose === 'liegt' ? [334, at[1] - 34] : [Math.min(334, at[0] + 90), at[1] + 70];
     hand(p, [at[0], at[1]], [from[0], from[1]], true);
   }
-}
+};
+export const drawLying = lying(MIRIAM, LEAF, GREY);
+export const ullaLying = lying(ULLA, YELLOW, BLUE);
 
-/** Miriam klein in der Ecke, damit man die Reaktion sieht. */
-export function miriamInset(p: Pix, mood: Mood, t: number): void {
+/** Gesicht in der Ecke, damit man die Reaktion sieht. */
+const inset = (who: Face, shirt: Ramp) => (p: Pix, mood: Mood, t: number): void => {
   const f = new Pix(60, 60);
   f.rect(0, 0, 60, 60, SCRUB[1]);
-  f.capsule(30, 66, 22, 30, 70, 22, LEAF);
-  head(f, 30, 30, MIRIAM, mood, t, false);
+  f.capsule(30, 66, 22, 30, 70, 22, shirt);
+  head(f, 30, 30, who, mood, t, false);
   p.rect(4, 4, 62, 62, INK);
   p.blit(f, 5, 5);
-}
+};
+export const miriamInset = inset(MIRIAM, LEAF);
+export const ullaInset = inset(ULLA, YELLOW);

@@ -7,6 +7,8 @@ export interface Question {
   answer: string;
   kind: 'key' | 'redflag' | 'neutral';
   mood: Mood;
+  /** Diese Antwort allein reicht, um den Rettungsdienst zu rufen. */
+  alarm?: boolean;
   /** Warum die Frage wichtig ist. Erscheint in der Auswertung, wenn sie fehlt. */
   why?: string;
 }
@@ -82,11 +84,12 @@ export interface Phase {
   skip: string;
   situation: string;
   options: PhaseOption[];
-  load: [number, number];
-  loadLabel: string;
-  low: string;
-  ok: string;
-  high: string;
+  /** Dosis. Fehlt beim Notfall, dort zählt nur die Entscheidung. */
+  load?: [number, number];
+  loadLabel?: string;
+  low?: string;
+  ok?: string;
+  high?: string;
   outcome: string;
   /** Zustand des Gewebes nach dieser Phase, siehe Zoomszene. */
   tissue: string;

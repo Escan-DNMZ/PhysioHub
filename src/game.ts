@@ -4,6 +4,8 @@ import type { Save } from './core/save';
 export interface Game {
   readonly save: Save;
   update(save: Save): void;
+  /** false, wenn der Browser das Speichern sperrt. */
+  readonly stored: boolean;
 }
 export interface Scene {
   stop(): void;

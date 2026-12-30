@@ -3,7 +3,7 @@ import { knieVkb as c } from '../src/cases/knie-vkb';
 import { BONUS, mistakes, topicIds, topicOf } from '../src/core/review';
 import { createSession } from '../src/core/session';
 
-const mid = (i: number) => (c.phases[i].load[0] + c.phases[i].load[1]) / 2;
+const mid = (i: number) => (c.phases[i].load![0] + c.phases[i].load![1]) / 2;
 const right = (i: number) => c.phases[i].options.find((o) => o.correct)!.id;
 const wrong = (i: number) => c.phases[i].options.find((o) => !o.correct)!;
 const ids = (m: { topic: string }[]) => m.map((x) => x.topic);

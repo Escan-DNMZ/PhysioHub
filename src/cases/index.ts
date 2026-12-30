@@ -1,12 +1,14 @@
 import type { CaseDef } from '../core/types';
 import { armGrip, drawArm } from '../gfx/arm';
+import { CAUDA_ANCHORS, CAUDA_NAMES, drawCauda, hitCauda } from '../gfx/cauda';
 import { ANCHORS, drawKnee, hitStructure, STRUCTURE_NAMES } from '../gfx/knee';
 import { DISC_ANCHORS, DISC_NAMES, drawDisc, hitDisc } from '../gfx/disc';
 import { drawLeg, gripPoint } from '../gfx/leg';
-import { drawLying, lyingGrip, miriamInset } from '../gfx/lying';
-import { drawFaceInset, drawJonas, drawKerem, drawMiriam } from '../gfx/patient';
+import { drawLying, lyingGrip, miriamInset, ullaInset, ullaLying } from '../gfx/lying';
+import { drawFaceInset, drawJonas, drawKerem, drawMiriam, drawUlla } from '../gfx/patient';
 import type { Play } from '../gfx/scene';
 import { drawShoulder, hitShoulder, SHOULDER_ANCHORS, SHOULDER_NAMES } from '../gfx/shoulder';
+import { cauda } from './cauda';
 import { knieVkb } from './knie-vkb';
 import { lwsBandscheibe } from './lws-bandscheibe';
 import { schulterRm } from './schulter-rm';
@@ -76,6 +78,29 @@ export const CASES: Case[] = [
         start: { state: 'vorfall', label: 'Bandscheibenvorfall', text: '' },
         after: { abbau: 'Fresszellen räumen auf', kleiner: 'Der Vorfall schrumpft', ruhig: 'Die Wurzel hat wieder Platz' },
         watch: 'Beobachte beim Dosieren die Nervenwurzel.',
+      },
+    },
+  },
+  {
+    def: cauda,
+    play: {
+      voice: 205,
+      patient: drawUlla,
+      body: { draw: ullaLying, grip: lyingGrip, rest: { pose: 'liegt' }, lead: 'fuss', face: ullaInset },
+      gym: { spot: { x: 20, y: 11 }, look: 9, sign: 'beine', task: 'Beim Wasserspender steht jemand unsicher auf den Beinen. Geh hin.', back: 'Es wird jeden Tag etwas besser. Danke, dass du so peinlich gefragt hast.' },
+      zoom: {
+        title: 'Blick in den Wirbelkanal', at: [108, 146], paint: drawCauda, hit: hitCauda, names: CAUDA_NAMES, anchors: CAUDA_ANCHORS,
+        task: 'Finde, was auf die Nerven drückt', hint: 'Querschnitt durch die untere Lendenwirbelsäule. Vorn ist oben.',
+        target: { id: 'masse', label: 'Großer Bandscheibenvorfall', state: 'druck' }, also: ['sack'],
+        explain: 'Der Vorfall liegt in der Mitte und füllt den Wirbelkanal. Er presst die Cauda equina an die Rückwand. In diesem Nervenbündel laufen auch die Fasern für Blase, Darm und Schritt.',
+        miss: (id) =>
+          id === 'sack' ? 'Cauda equina: Hier sitzt der Schaden. Was drückt sie so flach?'
+          : id === 'wurzel' ? 'Nervenwurzel S1: auf beiden Seiten gereizt. Such weiter in der Mitte.'
+          : id === 'nucleus' ? 'Nucleus pulposus: Folge ihm nach hinten, in den Kanal.'
+          : `${CAUDA_NAMES[id]}: nicht die Ursache. Such weiter.`,
+        start: { state: 'entlastet', label: 'Die Operation', text: 'Die Chirurgin entfernt das vorgefallene Gewebe. Die Cauda equina hat wieder Platz. Wie viel Gefühl und Kraft zurückkommt, zeigt sich erst in den nächsten Wochen und Monaten.', skip: 'STUNDEN' },
+        after: { entlastet: 'Der Druck ist weg' },
+        watch: '',
       },
     },
   },

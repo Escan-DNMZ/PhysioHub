@@ -25,6 +25,7 @@ export const LOOKS: Look[] = [
   { skin: SKIN[0], hair: DARK, shirt: RED, pants: GREY },
   { skin: SKIN[2], hair: DARK, shirt: BLUE, pants: PAPER, beard: true },
   { skin: SKIN[1], hair: DARK, shirt: LEAF, pants: GREY, long: true },
+  { skin: SKIN[0], hair: GREY, shirt: YELLOW, pants: BLUE },
 ];
 
 export type Dir = 'down' | 'up' | 'left' | 'right';

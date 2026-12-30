@@ -29,6 +29,8 @@ const DECISION_POINTS = 6;
 const OPTION_POINTS = 2;
 const LOAD_POINTS = 1;
 const REDFLAG_CAP = 79;
+/** Notfall übersehen: nicht bestanden, egal wie gut der Rest war. */
+const MISSED_CAP = 40;
 
 export function gradeOf(total: number): Grade {
   if (total >= 92) return 'sehr gut';
@@ -37,17 +39,35 @@ export function gradeOf(total: number): Grade {
   return 'nicht bestanden';
 }
 
-export function createSession(c: CaseDef) {
-  const asked = new Set<string>();
-  const tested = new Set<string>();
-  const unclear = new Set<string>();
-  const firstTreat = new Map<number, FirstAttempt>();
-  let hypothesis: string | null = null;
-  let firstDecision: Decision | null = null;
+/** Alles, was man braucht, um einen angefangenen Fall fortzusetzen. */
+export interface Snapshot {
+  asked: string[];
+  tested: string[];
+  unclear: string[];
+  hypothesis: string | null;
+  firstDecision: Decision | null;
+  treat: [number, FirstAttempt][];
+}
+
+/** Ein alter Spielstand kann ids enthalten, die es im Fall nicht mehr gibt. Die fallen weg. */
+export function createSession(c: CaseDef, old?: Partial<Snapshot>) {
+  const known = (list: { id: string }[], ids: unknown, max = 99) => new Set((Array.isArray(ids) ? ids : []).filter((x): x is string => list.some((q) => q.id === x)).slice(0, max));
+  const asked = known(c.questions, old?.asked, c.maxQuestions);
+  const tested = known(c.tests, old?.tested, c.maxTests);
+  const unclear = known(c.tests, old?.unclear);
+  const firstTreat = new Map<number, FirstAttempt>((Array.isArray(old?.treat) ? old.treat : []).filter((x) => Array.isArray(x) && c.phases[x[0]]?.options.some((o) => o.id === x[1]?.option)));
+  let hypothesis: string | null = c.hypotheses.some((h) => h.id === old?.hypothesis) ? old!.hypothesis! : null;
+  let firstDecision: Decision | null = old?.firstDecision && old.firstDecision in c.decisionFeedback ? old.firstDecision : null;
+  /** Notfall richtig erkannt, mit einem Warnzeichen als Grund: Was noch offen war, zählt nicht als Fehler. */
+  const early = () => firstDecision === 'notfall' && c.decision === 'notfall' && c.questions.some((q) => q.alarm && asked.has(q.id));
 
   return {
     asked,
     tested,
+    get early() {
+      return early();
+    },
+    snapshot: (): Snapshot => ({ asked: [...asked], tested: [...tested], unclear: [...unclear], hypothesis, firstDecision, treat: [...firstTreat] }),
     get hypothesis() {
       return hypothesis;
     },
@@ -87,7 +107,7 @@ export function createSession(c: CaseDef) {
     treat(phase: number, option: string, load: number): Attempt {
       const p = c.phases[phase];
       const optionOk = !!p.options.find((o) => o.id === option)?.correct;
-      const result: LoadResult = load < p.load[0] ? 'low' : load > p.load[1] ? 'high' : 'ok';
+      const result: LoadResult = !p.load ? 'ok' : load < p.load[0] ? 'low' : load > p.load[1] ? 'high' : 'ok';
       const attempt = { optionOk, load: result };
       if (!firstTreat.has(phase)) firstTreat.set(phase, { ...attempt, option, value: load });
       return attempt;
@@ -99,17 +119,20 @@ export function createSession(c: CaseDef) {
     score(): Score {
       const key = c.questions.filter((q) => q.kind === 'key');
       const flags = c.questions.filter((q) => q.kind === 'redflag');
-      const missedRedflags = flags.filter((q) => !asked.has(q.id)).map((q) => q.id);
-      const anamnese = Math.round((25 * key.filter((q) => asked.has(q.id)).length) / key.length);
+      const missedRedflags = early() ? [] : flags.filter((q) => !asked.has(q.id)).map((q) => q.id);
+      const anamnese = early() ? 25 : Math.round((25 * key.filter((q) => asked.has(q.id)).length) / key.length);
       const redflags = Math.round((20 * (flags.length - missedRedflags.length)) / flags.length);
       const value = { required: 8, useful: 4, irrelevant: -4 };
       const raw = c.tests.filter((t) => tested.has(t.id)).reduce((n, t) => n + value[t.value], 0);
-      const tests = Math.min(20, Math.max(0, raw));
+      // Beim Notfall zählt das Tempo: Kein Test ist nötig, nur unpassende kosten Zeit.
+      const needless = c.tests.filter((t) => tested.has(t.id) && t.value === 'irrelevant').length;
+      const tests = c.decision !== 'notfall' ? Math.min(20, Math.max(0, raw)) : firstDecision === 'notfall' ? 20 - 4 * needless : 0;
       const hypothese = hypothesis === c.correctHypothesis ? 20 : 0;
       const behandlung =
         (firstDecision === c.decision ? DECISION_POINTS : 0) + [...firstTreat.values()].reduce((n, a) => n + (a.optionOk ? OPTION_POINTS : 0) + (a.load === 'ok' ? LOAD_POINTS : 0), 0);
       const sum = anamnese + redflags + tests + hypothese + behandlung;
-      const total = missedRedflags.length ? Math.min(REDFLAG_CAP, sum) : sum;
+      const overlooked = c.decision === 'notfall' && firstDecision !== 'notfall';
+      const total = Math.min(sum, overlooked ? MISSED_CAP : missedRedflags.length ? REDFLAG_CAP : 100);
       return { anamnese, redflags, tests, hypothese, behandlung, total, grade: gradeOf(total), missedRedflags };
     },
   };

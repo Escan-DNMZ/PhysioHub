@@ -64,7 +64,7 @@ export interface GymRole {
   spot: { x: number; y: number };
   look: number;
   /** Was man schon von weitem sieht */
-  sign: 'humpelt' | 'arm' | 'ruecken';
+  sign: 'humpelt' | 'arm' | 'ruecken' | 'beine';
   task: string;
   /** Begrüßung nach der Genesung */
   back: string;
