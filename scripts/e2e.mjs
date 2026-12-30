@@ -14,7 +14,7 @@ const load = () => {
 const { chromium } = load();
 // Optional: nur Läufe, deren Name das Wort enthält, etwa "npm run e2e -- shoulder".
 const only = process.argv[2] ?? '';
-const PORT = 5197 + (only.length ? 1 + (only.charCodeAt(0) % 50) : 0);
+const PORT = 5197 + ([...only].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 900, 0));
 const server = await preview({ preview: { port: PORT, strictPort: true }, logLevel: 'error' });
 const url = `http://localhost:${PORT}/`;
 const browser = await chromium.launch();
@@ -403,6 +403,44 @@ async function shoulder(size, clean) {
   await t.ctx.close();
 }
 
+/** Geräusche: Schritte beim Laufen, Tür beim Reingehen, Stille bei "Ton aus". */
+async function sound() {
+  const t = await start('desk', () => {
+    window.heard = [];
+    const go = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function () {
+      window.heard.push({ len: this.buffer.duration, loop: this.loop });
+      return go.call(this);
+    };
+  });
+  const { p, click } = t;
+  const heard = () => p.evaluate(() => window.heard);
+  assert.deepEqual(await heard(), [], 'no sound before the first touch');
+  await click('Los geht es');
+  await p.waitForFunction(() => window.heard.some((h) => h.loop && h.len > 8));
+  // Laufen: Schritte sind die kürzesten Geräusche.
+  const steps = async () => (await heard()).filter((h) => !h.loop && h.len < 0.24).length;
+  const before = await steps();
+  await p.keyboard.down('KeyA');
+  await p.waitForTimeout(1300);
+  await p.keyboard.up('KeyA');
+  assert.ok((await steps()) - before >= 3, `steps while walking: ${(await steps()) - before}`);
+  await click('Ton an');
+  const quiet = (await heard()).length;
+  await p.keyboard.down('KeyD');
+  await p.waitForTimeout(1300);
+  await p.keyboard.up('KeyD');
+  assert.equal((await heard()).length, quiet, 'silent when switched off');
+  await click('Ton aus');
+  await meet(t, 'Kerem');
+  await click('Komm mit in meinen Raum');
+  await walkTo(p, 25 * 16 + 8, 7 * 16 + 8, 'Fall starten');
+  if (await t.btn('Fall starten').isVisible()) await click('Fall starten');
+  await p.waitForFunction(() => window.heard.some((h) => !h.loop && h.len > 0.95 && h.len < 1.08));
+  assert.deepEqual(t.errors, []);
+  await t.ctx.close();
+}
+
 /** Doppeltipps, Querformat und Ziehen während der Vorführung. */
 async function clumsy(size) {
   const t = await start(size);
@@ -459,7 +497,7 @@ async function storage() {
   await b.ctx.close();
 }
 
-const runs = { 'perfect desk': () => perfect('desk'), 'perfect phone': () => perfect('phone'), 'sloppy desk': () => sloppy('desk'), 'sloppy phone': () => sloppy('phone'), storage, 'shoulder desk': () => shoulder('desk', true), 'shoulder phone': () => shoulder('phone', true), 'shoulder sloppy': () => shoulder('phone', false), ...Object.fromEntries(['land', 'small', 'phone', 'desk'].map((s) => [`clumsy ${s}`, () => clumsy(s)])) };
+const runs = { 'perfect desk': () => perfect('desk'), 'perfect phone': () => perfect('phone'), 'sloppy desk': () => sloppy('desk'), 'sloppy phone': () => sloppy('phone'), storage, sound, 'shoulder desk': () => shoulder('desk', true), 'shoulder phone': () => shoulder('phone', true), 'shoulder sloppy': () => shoulder('phone', false), ...Object.fromEntries(['land', 'small', 'phone', 'desk'].map((s) => [`clumsy ${s}`, () => clumsy(s)])) };
 for (const name of Object.keys(runs)) if (!name.includes(only)) delete runs[name];
 if (!Object.keys(runs).length) throw new Error(`no run matches "${only}"`);
 const results = await Promise.allSettled(Object.values(runs).map((f) => f()));

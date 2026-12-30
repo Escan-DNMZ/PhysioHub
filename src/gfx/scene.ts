@@ -71,6 +71,8 @@ export interface GymRole {
 }
 
 export interface Play {
+  /** Stimmlage in Hertz */
+  voice: number;
   zoom: Zoom;
   body: Body;
   patient(p: Pix, mood: Mood, t: number, talking: boolean, healed?: boolean): void;

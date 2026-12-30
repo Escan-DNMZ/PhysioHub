@@ -1,4 +1,4 @@
-import { play } from '../audio';
+import { play, speak } from '../audio';
 import { BONUS, mistakes, topicOf, type Mistake } from '../core/review';
 import { recordResult, setOpen, talerFor } from '../core/save';
 import { createSession } from '../core/session';
@@ -39,6 +39,7 @@ export function runCase(host: HTMLElement, c: CaseDef, look: Play, game: Game, o
     el('section', { class: 'panel', 'aria-label': 'Fall' }, panel, !c.reviewed && el('p', { class: 'draft' }, 'Entwurf: Dieser Fall ist noch nicht fachlich geprüft.')),
   );
   host.append(frame);
+  play('tuer');
 
   function step(now: Step): void {
     steps.replaceChildren(...STEPS.map((n) => el('li', { 'aria-current': n === now ? 'step' : undefined, class: STEPS.indexOf(n) < STEPS.indexOf(now) ? 'past' : '' }, n)));
@@ -64,10 +65,12 @@ export function runCase(host: HTMLElement, c: CaseDef, look: Play, game: Game, o
   /** Patient auf der Bühne, spricht so lange, wie der Text lang ist. */
   function patient(mood: Mood, text = '', healed = false): void {
     const until = performance.now() + Math.min(3500, text.length * 45);
+    if (text) speak(look.voice, text);
     stage.show((p, t) => look.patient(p, mood, t, !still() && performance.now() < until, healed));
   }
   function lena(mood: Mood, text: string): void {
     const until = performance.now() + Math.min(4000, text.length * 45);
+    speak(250, text);
     stage.show((p, t) => drawLena(p, mood, t, !still() && performance.now() < until));
   }
 
@@ -87,7 +90,6 @@ export function runCase(host: HTMLElement, c: CaseDef, look: Play, game: Game, o
       el('div', { class: 'cards' }, ...c.questions.map((q) =>
         button(q.label, () => {
           if (!s.ask(q.id)) return;
-          play('tap');
           talk = q.answer;
           patient(q.mood, q.answer);
           renderQuestions();
@@ -170,14 +172,15 @@ export function runCase(host: HTMLElement, c: CaseDef, look: Play, game: Game, o
   function feedback(d: Decision, next: () => void, label = 'Weiter'): void {
     const ok = d === c.decision;
     const text = c.decisionFeedback[d];
-    play(ok ? 'gut' : 'schlecht');
+    if (d === 'notfall') play('notfall');
+    else play(ok ? 'gut' : 'schlecht');
     lena(ok ? 'froh' : 'sorge', text);
     emergency.hidden = true;
     show(bubble('Lena, Kollegin', text), el('div', { class: 'row end' }, button(label, next, 'primary')));
   }
   function entscheidung(): void {
     step('Entscheidung');
-    patient('sorge', 'x'.repeat(30));
+    patient('sorge', c.plea);
     const choose = (d: Decision) => {
       s.decide(d);
       feedback(d, blick, d === c.decision ? 'Was steckt dahinter?' : c.correction);
@@ -257,6 +260,7 @@ export function runCase(host: HTMLElement, c: CaseDef, look: Play, game: Game, o
   }
   function bericht(): void {
     stage.overlay.replaceChildren();
+    play('papier');
     lena('neutral', c.report.text);
     show(el('h2', {}, c.report.title), el('p', {}, rich(c.report.text)), el('div', { class: 'row end' }, button('Rehabilitation starten', () => void rehab(0), 'primary')));
   }
@@ -341,7 +345,7 @@ export function runCase(host: HTMLElement, c: CaseDef, look: Play, game: Game, o
       finished = true;
       errors = mistakes(c, s);
       game.update(setOpen(recordResult(game.save, c.id, r.total), c.id, errors.map((m) => m.topic)));
-      play('muenze');
+      play('geschafft');
     }
     stage.overlay.replaceChildren();
     patient('froh', '', true);

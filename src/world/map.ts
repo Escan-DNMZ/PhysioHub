@@ -17,6 +17,8 @@ export interface Athlete extends Point {
   name: string;
   act: 'squat' | 'bench' | 'deadlift' | 'run' | 'theke';
   look: number;
+  /** Stimmlage in Hertz */
+  voice: number;
   lines: string[];
 }
 
@@ -50,11 +52,11 @@ const objects: MapObject[] = [
 ];
 
 const athletes: Athlete[] = [
-  { id: 'mert', name: 'Mert', act: 'squat', look: 1, x: 3, y: 4, lines: ['Letzter Satz. Sagte ich vor drei Sätzen auch.', 'Knie dürfen über die Zehen, oder? Frage für einen Freund.', 'Ich hab gestern den Knall gehört. Dachte, mir ist die Hose gerissen.'] },
-  { id: 'sofia', name: 'Sofia', act: 'bench', look: 2, x: 8, y: 4, lines: ['Kannst du kurz sichern? Also, seelisch.', 'Montag ist Brusttag. Gesetz.', 'Schultern hinten unten, ich weiß, ich weiß.'] },
-  { id: 'bruno', name: 'Bruno', act: 'deadlift', look: 3, x: 14, y: 4, lines: ['Der Rücken ist gerade. Der Rest auch.', 'Atmen, anspannen, ziehen. Hast du mir beigebracht.'] },
-  { id: 'ayla', name: 'Ayla', act: 'run', look: 4, x: 5, y: 15, lines: ['Noch zwei Minuten! Seit zehn Minuten!', 'Mein Physio sagt, Laufen ist gut fürs Knie. Moment, das bist ja du.'] },
-  { id: 'lena', name: 'Lena', act: 'theke', look: 5, x: 24, y: 13, lines: ['Wenn du unsicher bist, frag nach Red Flags. Immer.', 'Ich bin im Nebenraum, falls du bei einem Fall eine zweite Meinung brauchst.', 'Kaffee ist fertig. Der Patient hoffentlich nicht.'] },
+  { id: 'mert', name: 'Mert', act: 'squat', look: 1, voice: 150, x: 3, y: 4, lines: ['Letzter Satz. Sagte ich vor drei Sätzen auch.', 'Knie dürfen über die Zehen, oder? Frage für einen Freund.', 'Ich hab gestern den Knall gehört. Dachte, mir ist die Hose gerissen.'] },
+  { id: 'sofia', name: 'Sofia', act: 'bench', look: 2, voice: 290, x: 8, y: 4, lines: ['Kannst du kurz sichern? Also, seelisch.', 'Montag ist Brusttag. Gesetz.', 'Schultern hinten unten, ich weiß, ich weiß.'] },
+  { id: 'bruno', name: 'Bruno', act: 'deadlift', look: 3, voice: 115, x: 14, y: 4, lines: ['Der Rücken ist gerade. Der Rest auch.', 'Atmen, anspannen, ziehen. Hast du mir beigebracht.'] },
+  { id: 'ayla', name: 'Ayla', act: 'run', look: 4, voice: 310, x: 5, y: 15, lines: ['Noch zwei Minuten! Seit zehn Minuten!', 'Mein Physio sagt, Laufen ist gut fürs Knie. Moment, das bist ja du.'] },
+  { id: 'lena', name: 'Lena', act: 'theke', look: 5, voice: 250, x: 24, y: 13, lines: ['Wenn du unsicher bist, frag nach Red Flags. Immer.', 'Ich bin im Nebenraum, falls du bei einem Fall eine zweite Meinung brauchst.', 'Kaffee ist fertig. Der Patient hoffentlich nicht.'] },
 ];
 
 const blocked = new Uint8Array(W * H);

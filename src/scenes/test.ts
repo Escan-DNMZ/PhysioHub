@@ -107,7 +107,7 @@ export function runTest(stage: Stage, panel: HTMLElement, body: Body, t: TestDef
         if (chosen.length >= need) chosen.shift();
         chosen.push(id);
       }
-      play('tap');
+      play('griff');
       refresh();
     };
     for (const id of g.grips) {
@@ -185,9 +185,14 @@ export function runTest(stage: Stage, panel: HTMLElement, body: Body, t: TestDef
   function watch(g: WatchGame): void {
     const st: BodyState = { pose: g.motion, angle: 0, hands: [body.lead] };
     let peak = 0;
+    let hurt = false;
     const reacts = () => g.reactsAt !== null && (st.angle ?? 0) >= g.reactsAt;
     const gauge = el('p', { class: 'status', 'aria-live': 'off' }, '0 Grad');
     stage.show((p, time) => {
+      if (reacts() !== hurt) {
+        hurt = !hurt;
+        if (hurt) play('reaktion');
+      }
       const mood: Mood = reacts() ? 'schmerz' : (st.angle ?? 0) > 20 ? 'denkt' : 'neutral';
       body.draw(p, { ...st, mood, t: time });
       body.face?.(p, mood, time);

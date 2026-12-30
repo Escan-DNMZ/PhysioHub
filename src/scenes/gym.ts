@@ -1,4 +1,4 @@
-import { play, setSound } from '../audio';
+import { play, setAmbience, setSound, speak } from '../audio';
 import { CASES, type Case } from '../cases';
 import { reduced, type Game, type Scene } from '../game';
 import { drawBackground, drawBarbell, drawObject, drawRoomFront } from '../gfx/gym';
@@ -83,6 +83,7 @@ export function runGym(host: HTMLElement, game: Game, onCase: (c: Case) => void)
     game.update({ ...game.save, settings: { ...game.save.settings, ...patch } });
   const heft = button('', () => {
     keys.clear();
+    play('buch');
     openMerkheft(game, CASES.map((c) => c.def), heftLabel);
   }, 'small');
   function heftLabel(): void {
@@ -154,8 +155,9 @@ export function runGym(host: HTMLElement, game: Game, onCase: (c: Case) => void)
   }
   const current = () => targets().find(near) ?? null;
 
-  function say(name: string, text: string, actions: [string, () => void, boolean?][]): void {
+  function say(name: string, voice: number, text: string, actions: [string, () => void, boolean?][]): void {
     talking = true;
+    speak(voice, text);
     path = [];
     box.hidden = false;
     prompt.hidden = true;
@@ -177,22 +179,21 @@ export function runGym(host: HTMLElement, game: Game, onCase: (c: Case) => void)
     if (!t || talking) return;
     pending = null;
     path = [];
-    play('tap');
     const p = posOf(t);
     me.dir = Math.abs(p.x - me.x) > Math.abs(p.y - me.y) ? (p.x > me.x ? 'right' : 'left') : p.y > me.y ? 'down' : 'up';
     if (t.kind === 'athlete') {
       const i = lineIndex.get(t.a.id) ?? 0;
       lineIndex.set(t.a.id, (i + 1) % t.a.lines.length);
-      say(t.a.name, t.a.lines[i], [['Weiter', () => {}, true]]);
+      say(t.a.name, t.a.voice, t.a.lines[i], [['Weiter', () => {}, true]]);
     } else if (t.kind === 'liege') onCase(guest()!.c);
     else if (t.p.state === 'trainiert') {
-      say(t.p.name, `${t.p.c.play.gym.back} Willst du den Fall noch mal durchgehen?`, [
+      say(t.p.name, t.p.c.play.voice, `${t.p.c.play.gym.back} Willst du den Fall noch mal durchgehen?`, [
         ['Später', () => {}],
         ['Fall wiederholen', () => invite(t.p), true],
       ]);
     } else {
       t.p.dir = 'down';
-      say(t.p.name, t.p.c.def.opening, [
+      say(t.p.name, t.p.c.play.voice, t.p.c.def.opening, [
         ['Später', () => {}],
         ['Komm mit in meinen Raum', () => invite(t.p), true],
       ]);
@@ -292,6 +293,30 @@ export function runGym(host: HTMLElement, game: Game, onCase: (c: Case) => void)
     }
   }
 
+  /** Wie nah ein Geräusch ist: 1 direkt daneben, 0 außer Hörweite. */
+  const nearness = (p: { x: number; y: number }, reach: number) => Math.max(0, 1 - Math.hypot(p.x - me.x, p.y - me.y) / reach);
+  let foot = 0;
+  const reps = new Map<string, number>();
+  function sounds(time: number): void {
+    const beat = me.moving ? Math.floor(time / 250) : 0;
+    if (beat && beat !== foot) {
+      const t = tileOf(me);
+      play(t.x > ROOM.x0 && t.y <= ROOM.y1 ? 'holz' : 'schritt');
+    }
+    foot = beat;
+    if (reduced(game)) return;
+    for (const a of MAP.athletes) {
+      if (a.act === 'theke') continue;
+      // Dieselbe Bewegung wie in draw(): eine Wiederholung dauert 2π / 2,4 Sekunden.
+      const rep = a.act === 'run' ? Math.floor(time / 222) : Math.floor(((time / 1000) * 2.4 + a.look - Math.PI * (a.act === 'deadlift' ? 0.5 : 1.5)) / (2 * Math.PI));
+      const old = reps.get(a.id);
+      reps.set(a.id, rep);
+      if (old === undefined || old === rep) continue;
+      if (a.act === 'run') play('schritt', nearness(center(a), 110) * 0.7);
+      else play(a.act === 'deadlift' ? 'ablegen' : 'hantel', nearness(center(a), 170) ** 1.5 * 0.7);
+    }
+  }
+
   const sprite = (img: HTMLCanvasElement, x: number, y: number) =>
     ctx.drawImage(img, Math.round(x - SPRITE_W / 2), Math.round(y - SPRITE_H + 2));
   const shadow = (x: number, y: number, r = 7) => {
@@ -388,6 +413,7 @@ export function runGym(host: HTMLElement, game: Game, onCase: (c: Case) => void)
     step(Math.min(0.05, (now - last) / 1000));
     last = now;
     draw(now);
+    sounds(now);
     const t = talking ? null : current();
     prompt.hidden = !t;
     const label = !t ? '' : t.kind === 'liege' ? 'Fall starten' : `Mit ${t.kind === 'patient' ? t.p.name : t.a.name} reden`;
@@ -414,9 +440,11 @@ export function runGym(host: HTMLElement, game: Game, onCase: (c: Case) => void)
     goTo(((e.clientX - r.left) / r.width) * vw + cam.x, ((e.clientY - r.top) / r.height) * vh + cam.y);
   }, on);
   raf = requestAnimationFrame(frame);
+  setAmbience(true);
 
   return {
     stop() {
+      setAmbience(false);
       cancelAnimationFrame(raf);
       abort.abort();
       host.replaceChildren();

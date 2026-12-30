@@ -18,6 +18,7 @@ export const CASES: Case[] = [
   {
     def: knieVkb,
     play: {
+      voice: 190,
       patient: drawJonas,
       body: { draw: drawLeg, grip: gripPoint, rest: { pose: 'flex20' }, lead: 'fuss', face: drawFaceInset },
       gym: { spot: { x: 15, y: 11 }, look: 6, sign: 'humpelt', task: 'Bei den Boxen humpelt jemand. Geh hin.', back: 'Schau, Landung ganz leise!' },
@@ -36,6 +37,7 @@ export const CASES: Case[] = [
   {
     def: schulterRm,
     play: {
+      voice: 135,
       patient: drawKerem,
       body: { draw: drawArm, grip: armGrip, rest: { pose: 'haengt' }, lead: 'handgelenk' },
       gym: { spot: { x: 10, y: 6 }, look: 7, sign: 'arm', task: 'Neben der Bank bekommt jemand den Arm nicht hoch. Geh hin.', back: 'Guck, bis ganz nach oben! Die nächste Decke kann kommen.' },
