@@ -4,6 +4,8 @@ Ein Lernspiel für die Physiotherapie-Ausbildung. Du arbeitest als Physio in ein
 
 Stand: Studio und zwei komplette Fälle (Knie nach Box Jump, Schulter beim Bankdrücken). Beide sind Entwürfe und noch nicht fachlich geprüft. Lernspiel, ersetzt keine medizinische Beratung.
 
+Spielen: https://escan-dnmz.github.io/PhysioHub/
+
 ## Starten
 
 ```bash
@@ -26,3 +28,5 @@ node scripts/single.mjs spiel.html   # alles in einer einzigen HTML-Datei
 - `docs/superpowers/`: Design und Plan
 
 Ist ein Fall fachlich geprüft, in der Falldatei `reviewed: true` setzen. Dann verschwindet der Hinweis „Entwurf“.
+
+Jede Änderung auf `main` wird nach bestandenen Tests automatisch veröffentlicht (`.github/workflows/pages.yml`).
